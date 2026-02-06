@@ -349,6 +349,19 @@ class ProfileState(AuthState):
     def set_display_name(self, value: str):
         self.display_name = value
 
+    @rx.var
+    def welcome_name(self) -> str:
+        """Get name with fallback: first+last name, then display_name, then email"""
+        if self.first_name or self.last_name:
+            return f"{self.first_name} {self.last_name}".strip()
+        if self.display_name:
+            return self.display_name
+        if self.user:
+            email = self.user.get("email", "")
+            if email:
+                return email.split("@")[0]
+        return ""
+
     async def handle_avatar_upload(self, files: list[rx.UploadFile]):
         """Handle avatar file upload"""
         if not files:
