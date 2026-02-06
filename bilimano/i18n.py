@@ -5,20 +5,15 @@ Handles UI translations and dynamic content translation for Reflex
 
 import reflex as rx
 from typing import Dict
-import sys
 import os
 
-# Add parent directory to import existing utils
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-
-from utils.config import get_env
-from utils.translation import UI_TRANSLATIONS, COMMON_LANGUAGES, Translator
+from .translations import UI_TRANSLATIONS, COMMON_LANGUAGES, Translator
 
 # Initialize translator for dynamic content
-GCP_PROJECT_ID = get_env('GCP_PROJECT_ID')
+GCP_PROJECT_ID = os.getenv('GCP_PROJECT_ID', '')
 
 try:
-    translator = Translator(GCP_PROJECT_ID)
+    translator = Translator(GCP_PROJECT_ID) if GCP_PROJECT_ID else None
 except Exception:
     translator = None
 
