@@ -26,15 +26,11 @@ def index() -> rx.Component:
             hero_section(),
             display=["block", "block", "none"],
         ),
-        # Desktop: Welcome hero
-        desktop_welcome_hero(),
-        # Categories section (mobile only)
+        # Desktop content with consistent padding
         rx.box(
-            categories_section(),
-            display=["block", "block", "none"],
-        ),
-        # Featured services section
-        rx.box(
+            # Desktop: Welcome hero
+            desktop_welcome_hero(),
+            # Featured services section
             rx.vstack(
                 rx.hstack(
                     rx.heading(I18nState.txt_featured_services, size="5"),
@@ -78,7 +74,45 @@ def index() -> rx.Component:
                 spacing="3",
                 width="100%",
             ),
-            padding=["1em", "1em", "2em"],
+            padding=["1em", "1em", "4em"],
+            display=["none", "none", "block"],
+            width="100%",
+        ),
+        # Categories section (mobile only)
+        rx.box(
+            categories_section(),
+            display=["block", "block", "none"],
+        ),
+        # Mobile services section
+        rx.box(
+            rx.vstack(
+                rx.hstack(
+                    rx.heading(I18nState.txt_featured_services, size="5"),
+                    rx.spacer(),
+                    rx.link(
+                        rx.text(I18nState.txt_view_all, color=COLORS["primary"], font_size="0.9em"),
+                        href="/browse",
+                    ),
+                    width="100%",
+                    align="center",
+                ),
+                rx.cond(
+                    ServiceState.is_loading,
+                    rx.center(rx.spinner(size="3"), padding="2em", width="100%"),
+                    rx.vstack(
+                        rx.foreach(
+                            ServiceState.filtered_services,
+                            service_card_new,
+                        ),
+                        spacing="3",
+                        width="100%",
+                    ),
+                ),
+                spacing="3",
+                width="100%",
+            ),
+            padding="1em",
+            display=["block", "block", "none"],
             width="100%",
         ),
         on_mount=ServiceState.load_services,
@@ -200,6 +234,7 @@ def browse_page() -> rx.Component:
                             width="100%",
                             display=["none", "none", "grid"],
                         ),
+                        width="100%",
                     ),
                     rx.center(
                         rx.vstack(
@@ -213,6 +248,7 @@ def browse_page() -> rx.Component:
             ),
             padding=["1em", "1em", "4em"],
             padding_bottom=["100px", "100px", "4em"],
+            width="100%",
         ),
         # Desktop offset for sidebar and header
         margin_left=["0", "0", "250px"],
