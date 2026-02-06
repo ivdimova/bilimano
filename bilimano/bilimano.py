@@ -4,7 +4,10 @@ Main application file with all pages
 """
 
 import reflex as rx
-from .state import AuthState, ServiceState, AddServiceState, ProfileState, ServiceDetailState, CATEGORIES
+from .state import (
+    AuthState, ServiceState, AddServiceState, ProfileState,
+    ServiceDetailState, MessagesState, CATEGORIES
+)
 from .components import navbar, service_card, hero_section, auth_form, footer
 from .i18n import I18nState
 
@@ -882,6 +885,397 @@ def service_detail_page() -> rx.Component:
     )
 
 
+# ============== MESSAGES PAGE ==============
+
+def chat_message(msg: dict, user_id: str) -> rx.Component:
+    """Render a single chat message"""
+    sender_id = msg.get("sender_id", "")
+    is_own = sender_id == user_id
+    msg_lang = msg.get("language", "en")
+    translated_text = msg.get("translated_text", msg.get("text", ""))
+    original_text = msg.get("text", "")
+    show_original = msg_lang != MessagesState.current_language
+    timestamp = msg.get("timestamp", "")
+
+    return rx.box(
+        rx.vstack(
+            # Message bubble
+            rx.box(
+                rx.text(
+                    translated_text,
+                    color=rx.cond(is_own, "white", "black"),
+                ),
+                background=rx.cond(is_own, "#4F7DF3", "#f0f0f0"),
+                padding="0.75em 1em",
+                border_radius="15px",
+                max_width="80%",
+            ),
+            # Show original if translated
+            rx.cond(
+                show_original,
+                rx.box(
+                    rx.text(
+                        original_text,
+                        font_size="0.75em",
+                        color="gray",
+                        font_style="italic",
+                    ),
+                    padding_top="0.25em",
+                ),
+            ),
+            # Timestamp
+            rx.text(
+                timestamp,
+                font_size="0.7em",
+                color="gray",
+            ),
+            align_items=rx.cond(is_own, "flex-end", "flex-start"),
+            width="100%",
+        ),
+        width="100%",
+        display="flex",
+        justify_content=rx.cond(is_own, "flex-end", "flex-start"),
+        padding="0.5em 0",
+    )
+
+
+def chat_list_item(chat: dict) -> rx.Component:
+    """Render a chat list item"""
+    chat_id = chat.get("id", "")
+    is_selected = MessagesState.selected_chat_id == chat_id
+
+    # Get other participant name - we'll show it from the chat data
+    return rx.box(
+        rx.hstack(
+            rx.avatar(
+                fallback="U",
+                size="3",
+            ),
+            rx.vstack(
+                rx.hstack(
+                    rx.text(
+                        chat.get("other_user_name", "User"),
+                        font_weight="bold",
+                        font_size="0.95em",
+                    ),
+                    rx.spacer(),
+                    rx.text(
+                        chat.get("last_message_at", ""),
+                        font_size="0.75em",
+                        color="gray",
+                    ),
+                    width="100%",
+                ),
+                rx.text(
+                    f"{chat.get('message_count', 0)} messages",
+                    font_size="0.8em",
+                    color="gray",
+                ),
+                align_items="start",
+                spacing="0",
+                flex="1",
+            ),
+            spacing="3",
+            width="100%",
+            align="center",
+        ),
+        padding="1em",
+        background=rx.cond(is_selected, "#e8f0fe", "white"),
+        border_bottom="1px solid #eee",
+        cursor="pointer",
+        _hover={"background": "#f5f5f5"},
+        on_click=lambda: MessagesState.select_chat(chat_id),
+    )
+
+
+def messages_page() -> rx.Component:
+    """Messages/Chat page"""
+    return rx.box(
+        navbar(),
+        # Auth check
+        rx.cond(
+            ~MessagesState.is_authenticated,
+            # Not authenticated
+            rx.center(
+                rx.vstack(
+                    rx.text("🔒", font_size="3em"),
+                    rx.heading(I18nState.txt_sign_in_required, size="5"),
+                    rx.text("Please sign in to view your messages", color="gray"),
+                    rx.link(
+                        rx.button(I18nState.txt_sign_in, color_scheme="blue"),
+                        href="/login",
+                    ),
+                    spacing="4",
+                    align="center",
+                ),
+                padding="4em",
+                min_height="60vh",
+            ),
+            # Authenticated - show messages
+            rx.box(
+                # Header
+                rx.box(
+                    rx.vstack(
+                        rx.heading(I18nState.txt_messages, size="7", color="white"),
+                        rx.text(I18nState.txt_conversations, color="rgba(255,255,255,0.9)"),
+                        padding="2em 1em",
+                        align="center",
+                    ),
+                    background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                    width="100%",
+                ),
+                # Main content - two columns
+                rx.center(
+                    rx.hstack(
+                        # Chat list (left column)
+                        rx.box(
+                            rx.vstack(
+                                rx.heading(I18nState.txt_conversations, size="4", padding="1em"),
+                                rx.divider(),
+                                # Chat list
+                                rx.cond(
+                                    MessagesState.has_chats,
+                                    rx.vstack(
+                                        rx.foreach(
+                                            MessagesState.chats,
+                                            chat_list_item,
+                                        ),
+                                        width="100%",
+                                        spacing="0",
+                                    ),
+                                    rx.center(
+                                        rx.vstack(
+                                            rx.text("📭", font_size="2em"),
+                                            rx.text(I18nState.txt_no_messages, color="gray"),
+                                            rx.text(
+                                                "Start a conversation by contacting a service provider",
+                                                font_size="0.85em",
+                                                color="gray",
+                                                text_align="center",
+                                            ),
+                                            spacing="2",
+                                            align="center",
+                                            padding="2em",
+                                        ),
+                                    ),
+                                ),
+                                width="100%",
+                                align_items="stretch",
+                            ),
+                            width=["100%", "100%", "300px"],
+                            min_width="280px",
+                            border_right="1px solid #eee",
+                            height="calc(100vh - 200px)",
+                            overflow_y="auto",
+                            display=["none", "none", "block"],
+                        ),
+                        # Chat view (right column)
+                        rx.box(
+                            rx.cond(
+                                MessagesState.has_selected_chat,
+                                # Chat selected - show messages
+                                rx.vstack(
+                                    # Chat header
+                                    rx.hstack(
+                                        rx.avatar(
+                                            fallback="U",
+                                            size="3",
+                                        ),
+                                        rx.vstack(
+                                            rx.heading(
+                                                MessagesState.other_user.get("display_name", "User"),
+                                                size="4",
+                                            ),
+                                            rx.cond(
+                                                MessagesState.chat_service.get("title", "") != "",
+                                                rx.text(
+                                                    MessagesState.chat_service.get("title", ""),
+                                                    font_size="0.85em",
+                                                    color="gray",
+                                                ),
+                                            ),
+                                            align_items="start",
+                                            spacing="0",
+                                        ),
+                                        rx.spacer(),
+                                        rx.cond(
+                                            MessagesState.is_gemini_enabled,
+                                            rx.badge("🤖 AI", color_scheme="green"),
+                                        ),
+                                        width="100%",
+                                        padding="1em",
+                                        border_bottom="1px solid #eee",
+                                    ),
+                                    # Messages container
+                                    rx.box(
+                                        rx.cond(
+                                            MessagesState.translated_messages.length() > 0,
+                                            rx.vstack(
+                                                rx.foreach(
+                                                    MessagesState.translated_messages,
+                                                    lambda msg: chat_message(
+                                                        msg,
+                                                        MessagesState.user.get("user_id", ""),
+                                                    ),
+                                                ),
+                                                width="100%",
+                                                spacing="1",
+                                                padding="1em",
+                                            ),
+                                            rx.center(
+                                                rx.text(
+                                                    "No messages yet. Start the conversation!",
+                                                    color="gray",
+                                                ),
+                                                padding="3em",
+                                            ),
+                                        ),
+                                        flex="1",
+                                        overflow_y="auto",
+                                        width="100%",
+                                    ),
+                                    # Smart replies
+                                    rx.cond(
+                                        MessagesState.show_smart_replies,
+                                        rx.box(
+                                            rx.vstack(
+                                                rx.text(
+                                                    "💡 Suggested replies:",
+                                                    font_weight="bold",
+                                                    font_size="0.85em",
+                                                ),
+                                                rx.hstack(
+                                                    rx.foreach(
+                                                        MessagesState.smart_replies,
+                                                        lambda reply: rx.button(
+                                                            reply,
+                                                            size="1",
+                                                            variant="outline",
+                                                            on_click=lambda: MessagesState.send_smart_reply(reply),
+                                                        ),
+                                                    ),
+                                                    wrap="wrap",
+                                                    spacing="2",
+                                                ),
+                                                spacing="2",
+                                                padding="0.75em 1em",
+                                                width="100%",
+                                            ),
+                                            background="#f8f9fa",
+                                            border_top="1px solid #eee",
+                                        ),
+                                    ),
+                                    # Error message (above input for visibility)
+                                    rx.box(
+                                        rx.cond(
+                                            MessagesState.error_message != "",
+                                            rx.callout(
+                                                MessagesState.error_message,
+                                                icon="triangle_alert",
+                                                color="red",
+                                                width="100%",
+                                            ),
+                                            rx.fragment(),
+                                        ),
+                                        padding_x="1em",
+                                        padding_y="0.5em",
+                                        display=rx.cond(
+                                            MessagesState.error_message != "",
+                                            "block",
+                                            "none",
+                                        ),
+                                    ),
+                                    # Smart replies button (always visible when AI enabled)
+                                    rx.cond(
+                                        MessagesState.is_gemini_enabled,
+                                        rx.box(
+                                            rx.button(
+                                                "✨ Get Smart Replies",
+                                                variant="soft",
+                                                color_scheme="purple",
+                                                on_click=MessagesState.generate_smart_replies,
+                                                width="100%",
+                                            ),
+                                            padding="0.5em 1em",
+                                            border_top="1px solid #eee",
+                                        ),
+                                    ),
+                                    # Message input - larger text area
+                                    rx.box(
+                                        rx.vstack(
+                                            rx.el.textarea(
+                                                placeholder="Type a message...",
+                                                value=MessagesState.message_input,
+                                                on_change=MessagesState.set_message_input,
+                                                style={
+                                                    "width": "100%",
+                                                    "min_height": "100px",
+                                                    "padding": "12px",
+                                                    "border": "1px solid #ddd",
+                                                    "border_radius": "8px",
+                                                    "font_size": "16px",
+                                                    "resize": "vertical",
+                                                },
+                                            ),
+                                            rx.hstack(
+                                                rx.spacer(),
+                                                rx.button(
+                                                    I18nState.txt_send,
+                                                    on_click=MessagesState.send_message,
+                                                    color_scheme="blue",
+                                                    size="3",
+                                                    loading=MessagesState.is_sending,
+                                                ),
+                                                width="100%",
+                                                padding_top="0.5em",
+                                            ),
+                                            spacing="2",
+                                            width="100%",
+                                            padding="1em",
+                                        ),
+                                        border_top="1px solid #eee",
+                                    ),
+                                    height="calc(100vh - 200px)",
+                                    width="100%",
+                                ),
+                                # No chat selected
+                                rx.center(
+                                    rx.vstack(
+                                        rx.text("👈", font_size="3em"),
+                                        rx.heading(I18nState.txt_select_conversation, size="5"),
+                                        rx.text(
+                                            "Choose a conversation from the list to start chatting",
+                                            color="gray",
+                                        ),
+                                        spacing="4",
+                                        align="center",
+                                    ),
+                                    height="calc(100vh - 200px)",
+                                ),
+                            ),
+                            flex="1",
+                            min_width="0",
+                        ),
+                        width="100%",
+                        max_width="1000px",
+                        height="calc(100vh - 200px)",
+                        border="1px solid #eee",
+                        border_radius="10px",
+                        overflow="hidden",
+                        background="white",
+                        spacing="0",
+                    ),
+                    padding="1em",
+                ),
+            ),
+        ),
+        footer(),
+        min_height="100vh",
+        display="flex",
+        flex_direction="column",
+    )
+
+
 # ============== APP CONFIG ==============
 
 # Custom styles
@@ -904,4 +1298,10 @@ app.add_page(
     route="/service/[service_id]",
     title="Service Details - Bilimano",
     on_load=ServiceDetailState.load_service,
+)
+app.add_page(
+    messages_page,
+    route="/messages",
+    title="Messages - Bilimano",
+    on_load=MessagesState.load_chats,
 )
