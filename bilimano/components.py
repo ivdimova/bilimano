@@ -40,6 +40,17 @@ CATEGORY_ICONS = {
     "Other": "⭐",
 }
 
+# Category placeholder images from Unsplash
+CATEGORY_IMAGES = {
+    "Home Cleaning": "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=400&h=250&fit=crop",
+    "Tutoring": "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=400&h=250&fit=crop",
+    "Pet Sitting": "https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=400&h=250&fit=crop",
+    "Handyman": "https://images.unsplash.com/photo-1581092921461-eab62e97a780?w=400&h=250&fit=crop",
+    "Babysitting": "https://images.unsplash.com/photo-1587616211892-f743fcca64f9?w=400&h=250&fit=crop",
+    "Gardening": "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400&h=250&fit=crop",
+    "Other": "https://images.unsplash.com/photo-1521791136064-7986c2920216?w=400&h=250&fit=crop",
+}
+
 
 def language_selector(compact: bool = False) -> rx.Component:
     """Language selector dropdown - triggers UI and service translation"""
@@ -631,11 +642,55 @@ def categories_section() -> rx.Component:
     )
 
 
+def get_category_image(category: str) -> str:
+    """Get placeholder image URL for a category"""
+    return CATEGORY_IMAGES.get(category, CATEGORY_IMAGES["Other"])
+
+
 def service_card_new(service: Dict) -> rx.Component:
-    """Modern service card matching the design mockup"""
+    """Modern service card with image"""
     return rx.card(
         rx.link(
             rx.vstack(
+                # Service image
+                rx.box(
+                    rx.image(
+                        src=service.get(
+                            "image_url",
+                            rx.match(
+                                service.get("category", "Other"),
+                                ("Home Cleaning", CATEGORY_IMAGES["Home Cleaning"]),
+                                ("Tutoring", CATEGORY_IMAGES["Tutoring"]),
+                                ("Pet Sitting", CATEGORY_IMAGES["Pet Sitting"]),
+                                ("Handyman", CATEGORY_IMAGES["Handyman"]),
+                                ("Babysitting", CATEGORY_IMAGES["Babysitting"]),
+                                ("Gardening", CATEGORY_IMAGES["Gardening"]),
+                                CATEGORY_IMAGES["Other"],
+                            ),
+                        ),
+                        width="100%",
+                        height="140px",
+                        object_fit="cover",
+                        border_radius="12px 12px 0 0",
+                        alt=service["title"],
+                    ),
+                    # Category badge overlay
+                    rx.box(
+                        rx.badge(
+                            service.get("category", "Other"),
+                            color_scheme="blue",
+                            size="1",
+                            variant="solid",
+                        ),
+                        position="absolute",
+                        top="8px",
+                        left="8px",
+                    ),
+                    position="relative",
+                    width="100%",
+                    margin="-16px",
+                    margin_bottom="12px",
+                ),
                 # Title and rating row
                 rx.hstack(
                     rx.vstack(
@@ -705,6 +760,7 @@ def service_card_new(service: Dict) -> rx.Component:
             "border_radius": "16px",
             "box_shadow": "0 2px 8px rgba(0,0,0,0.08)",
             "border": "1px solid #E5E7EB",
+            "overflow": "hidden",
         },
         _hover={"box_shadow": "0 4px 12px rgba(0,0,0,0.12)"},
     )
