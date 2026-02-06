@@ -193,9 +193,37 @@ class ServiceState(rx.State):
     }
 
     def load_services(self):
-        """Load services from Firestore - uses YOUR existing database.py!"""
+        """Load services from Firestore with provider names"""
         self.is_loading = True
-        self.services = db.get_all_services(limit=50)
+        raw_services = db.get_all_services(limit=50)
+
+        # Enrich services with provider names
+        enriched_services = []
+        provider_cache = {}  # Cache to avoid repeated lookups
+
+        for service in raw_services:
+            provider_id = service.get("user_id", "")
+
+            # Get provider name from cache or database
+            if provider_id and provider_id not in provider_cache:
+                profile = db.get_user_profile(provider_id)
+                if profile:
+                    name = profile.get("display_name") or ""
+                    if not name:
+                        first = profile.get("first_name", "")
+                        last = profile.get("last_name", "")
+                        name = f"{first} {last}".strip()
+                    if not name:
+                        name = profile.get("email", "").split("@")[0] if profile.get("email") else "Provider"
+                    provider_cache[provider_id] = name
+                else:
+                    provider_cache[provider_id] = "Provider"
+
+            # Add provider name to service
+            service["provider_name"] = provider_cache.get(provider_id, "Provider")
+            enriched_services.append(service)
+
+        self.services = enriched_services
         self.translated_services = self.services.copy()
         self.is_loading = False
 
@@ -971,8 +999,33 @@ class SmartMatchState(AuthState):
         self.current_language = lang
 
     def load_services(self):
-        """Load services for matching"""
-        self.all_services = db.get_all_services(limit=100)
+        """Load services for matching with provider names"""
+        raw_services = db.get_all_services(limit=100)
+
+        # Enrich services with provider names
+        enriched_services = []
+        provider_cache = {}
+
+        for service in raw_services:
+            provider_id = service.get("user_id", "")
+            if provider_id and provider_id not in provider_cache:
+                profile = db.get_user_profile(provider_id)
+                if profile:
+                    name = profile.get("display_name") or ""
+                    if not name:
+                        first = profile.get("first_name", "")
+                        last = profile.get("last_name", "")
+                        name = f"{first} {last}".strip()
+                    if not name:
+                        name = profile.get("email", "").split("@")[0] if profile.get("email") else "Provider"
+                    provider_cache[provider_id] = name
+                else:
+                    provider_cache[provider_id] = "Provider"
+
+            service["provider_name"] = provider_cache.get(provider_id, "Provider")
+            enriched_services.append(service)
+
+        self.all_services = enriched_services
 
     def start_search(self):
         """Process initial search query"""
