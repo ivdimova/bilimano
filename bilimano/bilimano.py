@@ -11,7 +11,7 @@ from .state import (
 from .components import (
     navbar, service_card, hero_section, auth_form, footer,
     bottom_nav, hero_card, categories_section, service_card_new,
-    COLORS
+    desktop_layout, desktop_welcome_hero, COLORS
 )
 from .i18n import I18nState
 
@@ -19,120 +19,68 @@ from .i18n import I18nState
 # ============== PAGES ==============
 
 def index() -> rx.Component:
-    """Home page - New mobile-first design"""
-    return rx.box(
-        navbar(),
-        # Main content
+    """Home page - New mobile-first design with desktop sidebar"""
+    return desktop_layout(
+        # Mobile: Hero card
         rx.box(
-            # Hero section (different for mobile/desktop)
             hero_section(),
-            # Categories section (mobile)
-            rx.box(
-                categories_section(),
-                display=["block", "block", "none"],
-            ),
-            # Featured services section
-            rx.box(
-                rx.vstack(
-                    rx.hstack(
-                        rx.heading(I18nState.txt_featured_services, size="5"),
-                        rx.spacer(),
-                        rx.link(
-                            rx.text(I18nState.txt_view_all, color=COLORS["primary"], font_size="0.9em"),
-                            href="/browse",
-                        ),
-                        width="100%",
-                        padding="0 1em",
-                        align="center",
-                    ),
-                    # Service list (mobile) / grid (desktop)
-                    rx.cond(
-                        ServiceState.is_loading,
-                        rx.center(rx.spinner(size="3"), padding="2em"),
-                        rx.box(
-                            # Mobile: vertical list
-                            rx.vstack(
-                                rx.foreach(
-                                    ServiceState.filtered_services,
-                                    service_card_new,
-                                ),
-                                spacing="3",
-                                padding="0 1em",
-                                width="100%",
-                                display=["flex", "flex", "none"],
-                            ),
-                            # Desktop: grid
-                            rx.grid(
-                                rx.foreach(
-                                    ServiceState.filtered_services,
-                                    service_card,
-                                ),
-                                columns="3",
-                                spacing="4",
-                                width="100%",
-                                padding="0 2em",
-                                display=["none", "none", "grid"],
-                            ),
-                        ),
-                    ),
-                    spacing="3",
-                    width="100%",
-                ),
-                padding="1em 0",
-            ),
-            # How it works section (desktop only)
-            rx.box(
-                rx.vstack(
-                    rx.heading(I18nState.txt_how_it_works, size="6", margin_bottom="1em"),
-                    rx.grid(
-                        rx.card(
-                            rx.vstack(
-                                rx.text("🔍", font_size="2em"),
-                                rx.heading(I18nState.txt_step1_title, size="4"),
-                                rx.text(I18nState.txt_step1_desc, color="gray", text_align="center"),
-                                align="center",
-                                padding="4",
-                            ),
-                        ),
-                        rx.card(
-                            rx.vstack(
-                                rx.text("💬", font_size="2em"),
-                                rx.heading(I18nState.txt_step2_title, size="4"),
-                                rx.text(I18nState.txt_step2_desc, color="gray", text_align="center"),
-                                align="center",
-                                padding="4",
-                            ),
-                        ),
-                        rx.card(
-                            rx.vstack(
-                                rx.text("✅", font_size="2em"),
-                                rx.heading(I18nState.txt_step3_title, size="4"),
-                                rx.text(I18nState.txt_step3_desc, color="gray", text_align="center"),
-                                align="center",
-                                padding="4",
-                            ),
-                        ),
-                        columns="3",
-                        spacing="4",
-                        width="100%",
-                    ),
-                    padding="4em 2em",
-                    align="center",
-                    width="100%",
-                    background="#f8f9fa",
-                ),
-                display=["none", "none", "block"],
-            ),
-            # Padding for bottom nav on mobile
-            padding_bottom=["80px", "80px", "0"],
+            display=["block", "block", "none"],
         ),
-        footer(),
-        # Bottom navigation (mobile only)
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
+        # Desktop: Welcome hero
+        desktop_welcome_hero(),
+        # Categories section (mobile only)
+        rx.box(
+            categories_section(),
+            display=["block", "block", "none"],
+        ),
+        # Featured services section
+        rx.box(
+            rx.vstack(
+                rx.hstack(
+                    rx.heading(I18nState.txt_featured_services, size="5"),
+                    rx.spacer(),
+                    rx.link(
+                        rx.text(I18nState.txt_view_all, color=COLORS["primary"], font_size="0.9em"),
+                        href="/browse",
+                    ),
+                    width="100%",
+                    align="center",
+                ),
+                # Service list (mobile) / grid (desktop)
+                rx.cond(
+                    ServiceState.is_loading,
+                    rx.center(rx.spinner(size="3"), padding="2em", width="100%"),
+                    rx.box(
+                        # Mobile: vertical list
+                        rx.vstack(
+                            rx.foreach(
+                                ServiceState.filtered_services,
+                                service_card_new,
+                            ),
+                            spacing="3",
+                            width="100%",
+                            display=["flex", "flex", "none"],
+                        ),
+                        # Desktop: grid
+                        rx.grid(
+                            rx.foreach(
+                                ServiceState.filtered_services,
+                                service_card,
+                            ),
+                            columns="3",
+                            spacing="4",
+                            width="100%",
+                            display=["none", "none", "grid"],
+                        ),
+                        width="100%",
+                    ),
+                ),
+                spacing="3",
+                width="100%",
+            ),
+            padding=["1em", "1em", "2em"],
+            width="100%",
+        ),
         on_mount=ServiceState.load_services,
     )
 
@@ -141,11 +89,17 @@ def login_page() -> rx.Component:
     """Login/Signup page"""
     return rx.box(
         navbar(),
-        rx.center(
-            auth_form(),
-            padding="4em 1em",
-            padding_bottom=["100px", "100px", "4em"],
-            min_height="80vh",
+        # Main content with desktop offset
+        rx.box(
+            rx.center(
+                auth_form(),
+                padding="4em 1em",
+                padding_bottom=["100px", "100px", "4em"],
+                min_height="80vh",
+            ),
+            # Desktop offset for sidebar and header
+            margin_left=["0", "0", "250px"],
+            padding_top=["0", "0", "60px"],
         ),
         footer(),
         bottom_nav(),
@@ -160,20 +114,21 @@ def browse_page() -> rx.Component:
     """Browse services page"""
     return rx.box(
         navbar(),
-        # Header (desktop only)
+        # Main content with desktop offset
         rx.box(
-            rx.vstack(
-                rx.heading(I18nState.txt_browse_services, size="7", color="white"),
-                rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
-                padding="3em 1em",
-                align="center",
+            # Header
+            rx.box(
+                rx.vstack(
+                    rx.heading(I18nState.txt_browse_services, size="7", color="white"),
+                    rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
+                    padding="3em 1em",
+                    align="center",
+                ),
+                background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                width="100%",
             ),
-            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
-            width="100%",
-            display=["none", "none", "flex"],
-        ),
-        # Filters
-        rx.box(
+            # Filters
+            rx.box(
             rx.vstack(
                 # Search bar
                 rx.box(
@@ -259,6 +214,10 @@ def browse_page() -> rx.Component:
             padding=["1em", "1em", "4em"],
             padding_bottom=["100px", "100px", "4em"],
         ),
+        # Desktop offset for sidebar and header
+        margin_left=["0", "0", "250px"],
+        padding_top=["0", "0", "60px"],
+        ),
         footer(),
         bottom_nav(),
         min_height="100vh",
@@ -273,19 +232,21 @@ def profile_page() -> rx.Component:
     """User profile page with editing"""
     return rx.box(
         navbar(),
-        # Header
+        # Main content with desktop offset
         rx.box(
-            rx.vstack(
-                rx.heading(I18nState.txt_profile, size="7", color="white"),
-                rx.text(I18nState.txt_manage_account, color="rgba(255,255,255,0.9)"),
-                padding="3em 1em",
-                align="center",
+            # Header
+            rx.box(
+                rx.vstack(
+                    rx.heading(I18nState.txt_profile, size="7", color="white"),
+                    rx.text(I18nState.txt_manage_account, color="rgba(255,255,255,0.9)"),
+                    padding="3em 1em",
+                    align="center",
+                ),
+                background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                width="100%",
             ),
-            background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
-            width="100%",
-        ),
-        # Content
-        rx.cond(
+            # Content
+            rx.cond(
             ProfileState.is_authenticated,
             # Authenticated view
             rx.box(
@@ -559,6 +520,11 @@ def profile_page() -> rx.Component:
                 min_height="60vh",
             ),
         ),
+        # Desktop offset for sidebar and header
+        margin_left=["0", "0", "250px"],
+        padding_top=["0", "0", "60px"],
+        padding_bottom=["80px", "80px", "0"],
+        ),
         footer(),
         bottom_nav(),
         min_height="100vh",
@@ -573,19 +539,21 @@ def add_service_page() -> rx.Component:
     """Add Service page - create new service listings"""
     return rx.box(
         navbar(),
-        # Header
+        # Main content with desktop offset
         rx.box(
-            rx.vstack(
-                rx.heading(I18nState.txt_add_service, size="7", color="white"),
-                rx.text(I18nState.txt_share_skills, color="rgba(255,255,255,0.9)"),
-                padding="3em 1em",
-                align="center",
+            # Header
+            rx.box(
+                rx.vstack(
+                    rx.heading(I18nState.txt_add_service, size="7", color="white"),
+                    rx.text(I18nState.txt_share_skills, color="rgba(255,255,255,0.9)"),
+                    padding="3em 1em",
+                    align="center",
+                ),
+                background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                width="100%",
             ),
-            background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
-            width="100%",
-        ),
-        # Form container
-        rx.center(
+            # Form container
+            rx.center(
             rx.cond(
                 AddServiceState.is_authenticated,
                 # Authenticated - show form
@@ -740,6 +708,11 @@ def add_service_page() -> rx.Component:
             padding="2em 1em",
             width="100%",
         ),
+        # Desktop offset for sidebar and header
+        margin_left=["0", "0", "250px"],
+        padding_top=["0", "0", "60px"],
+        padding_bottom=["80px", "80px", "0"],
+        ),
         footer(),
         bottom_nav(),
         min_height="100vh",
@@ -753,39 +726,41 @@ def service_detail_page() -> rx.Component:
     """Service detail page with full info and contact button"""
     return rx.box(
         navbar(),
-        # Loading state
-        rx.cond(
-            ServiceDetailState.is_loading,
-            rx.center(
-                rx.spinner(size="3"),
-                padding="4em",
-                min_height="60vh",
-            ),
-            # Error state
+        # Main content with desktop offset
+        rx.box(
+            # Loading state
             rx.cond(
-                ServiceDetailState.error_message != "",
+                ServiceDetailState.is_loading,
                 rx.center(
-                    rx.vstack(
-                        rx.text("😕", font_size="3em"),
-                        rx.heading(I18nState.txt_no_services, size="5"),
-                        rx.text(ServiceDetailState.error_message, color="gray"),
-                        rx.link(
-                            rx.button(I18nState.txt_browse_services, color_scheme="blue"),
-                            href="/browse",
-                        ),
-                        spacing="4",
-                        align="center",
-                    ),
+                    rx.spinner(size="3"),
                     padding="4em",
                     min_height="60vh",
                 ),
-                # Service found - show details
-                rx.box(
-                    # Header with service title
-                    rx.box(
+                # Error state
+                rx.cond(
+                    ServiceDetailState.error_message != "",
+                    rx.center(
                         rx.vstack(
-                            rx.heading(ServiceDetailState.service.get("title", "Service"), size="7", color="white"),
-                            rx.hstack(
+                            rx.text("😕", font_size="3em"),
+                            rx.heading(I18nState.txt_no_services, size="5"),
+                            rx.text(ServiceDetailState.error_message, color="gray"),
+                            rx.link(
+                                rx.button(I18nState.txt_browse_services, color_scheme="blue"),
+                                href="/browse",
+                            ),
+                            spacing="4",
+                            align="center",
+                        ),
+                        padding="4em",
+                        min_height="60vh",
+                    ),
+                    # Service found - show details
+                    rx.box(
+                        # Header with service title (mobile only)
+                        rx.box(
+                            rx.vstack(
+                                rx.heading(ServiceDetailState.service.get("title", "Service"), size="7", color="white"),
+                                rx.hstack(
                                 rx.text(ServiceDetailState.translated_category, color="rgba(255,255,255,0.9)"),
                                 rx.text("•", color="rgba(255,255,255,0.7)"),
                                 rx.text(ServiceDetailState.service.get("location", ""), color="rgba(255,255,255,0.9)"),
@@ -953,6 +928,11 @@ def service_detail_page() -> rx.Component:
                 ),
             ),
         ),
+        # Desktop offset for sidebar and header
+        margin_left=["0", "0", "250px"],
+        padding_top=["0", "0", "60px"],
+        padding_bottom=["80px", "80px", "0"],
+        ),
         footer(),
         bottom_nav(),
         min_height="100vh",
@@ -1069,40 +1049,42 @@ def messages_page() -> rx.Component:
     """Messages/Chat page"""
     return rx.box(
         navbar(),
-        # Auth check
-        rx.cond(
-            ~MessagesState.is_authenticated,
-            # Not authenticated
-            rx.center(
-                rx.vstack(
-                    rx.text("🔒", font_size="3em"),
-                    rx.heading(I18nState.txt_sign_in_required, size="5"),
-                    rx.text("Please sign in to view your messages", color="gray"),
-                    rx.link(
-                        rx.button(I18nState.txt_sign_in, color_scheme="blue"),
-                        href="/login",
-                    ),
-                    spacing="4",
-                    align="center",
-                ),
-                padding="4em",
-                min_height="60vh",
-            ),
-            # Authenticated - show messages
-            rx.box(
-                # Header
-                rx.box(
+        # Main content with desktop offset
+        rx.box(
+            # Auth check
+            rx.cond(
+                ~MessagesState.is_authenticated,
+                # Not authenticated
+                rx.center(
                     rx.vstack(
-                        rx.heading(I18nState.txt_messages, size="7", color="white"),
-                        rx.text(I18nState.txt_conversations, color="rgba(255,255,255,0.9)"),
-                        padding="2em 1em",
+                        rx.text("🔒", font_size="3em"),
+                        rx.heading(I18nState.txt_sign_in_required, size="5"),
+                        rx.text("Please sign in to view your messages", color="gray"),
+                        rx.link(
+                            rx.button(I18nState.txt_sign_in, color_scheme="blue"),
+                            href="/login",
+                        ),
+                        spacing="4",
                         align="center",
                     ),
-                    background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
-                    width="100%",
+                    padding="4em",
+                    min_height="60vh",
                 ),
-                # Main content - two columns
-                rx.center(
+                # Authenticated - show messages
+                rx.box(
+                    # Header
+                    rx.box(
+                        rx.vstack(
+                            rx.heading(I18nState.txt_messages, size="7", color="white"),
+                            rx.text(I18nState.txt_conversations, color="rgba(255,255,255,0.9)"),
+                            padding="2em 1em",
+                            align="center",
+                        ),
+                        background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                        width="100%",
+                    ),
+                    # Main content - two columns
+                    rx.center(
                     rx.hstack(
                         # Chat list (left column)
                         rx.box(
@@ -1344,7 +1326,12 @@ def messages_page() -> rx.Component:
                     ),
                     padding="1em",
                 ),
+                ),
             ),
+            # Desktop offset for sidebar and header
+            margin_left=["0", "0", "250px"],
+            padding_top=["0", "0", "60px"],
+            padding_bottom=["80px", "80px", "0"],
         ),
         footer(),
         bottom_nav(),
@@ -1449,47 +1436,49 @@ def smart_match_page() -> rx.Component:
     """Smart Match - AI-powered service discovery"""
     return rx.box(
         navbar(),
-        # Auth check
-        rx.cond(
-            ~SmartMatchState.is_authenticated,
-            # Not authenticated
-            rx.center(
-                rx.vstack(
-                    rx.text("🔒", font_size="3em"),
-                    rx.heading(I18nState.txt_sign_in_required, size="5"),
-                    rx.text("Please sign in to use Smart Match", color="gray"),
-                    rx.link(
-                        rx.button(I18nState.txt_sign_in, color_scheme="blue"),
-                        href="/login",
-                    ),
-                    spacing="4",
-                    align="center",
-                ),
-                padding="4em",
-                min_height="60vh",
-            ),
-            # Authenticated
-            rx.box(
-                # Header
-                rx.box(
-                    rx.vstack(
-                        rx.heading(I18nState.txt_smart_match, size="7", color="white"),
-                        rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
-                        # AI Status badge
-                        rx.cond(
-                            SmartMatchState.is_ai_enabled,
-                            rx.badge("🤖 AI Active", color_scheme="green", size="2"),
-                            rx.badge("🔤 Basic Mode", color_scheme="yellow", size="2"),
-                        ),
-                        padding="2em 1em",
-                        align="center",
-                        spacing="2",
-                    ),
-                    background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
-                    width="100%",
-                ),
-                # Main content
+        # Main content with desktop offset
+        rx.box(
+            # Auth check
+            rx.cond(
+                ~SmartMatchState.is_authenticated,
+                # Not authenticated
                 rx.center(
+                    rx.vstack(
+                        rx.text("🔒", font_size="3em"),
+                        rx.heading(I18nState.txt_sign_in_required, size="5"),
+                        rx.text("Please sign in to use Smart Match", color="gray"),
+                        rx.link(
+                            rx.button(I18nState.txt_sign_in, color_scheme="blue"),
+                            href="/login",
+                        ),
+                        spacing="4",
+                        align="center",
+                    ),
+                    padding="4em",
+                    min_height="60vh",
+                ),
+                # Authenticated
+                rx.box(
+                    # Header
+                    rx.box(
+                        rx.vstack(
+                            rx.heading(I18nState.txt_smart_match, size="7", color="white"),
+                            rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
+                            # AI Status badge
+                            rx.cond(
+                                SmartMatchState.is_ai_enabled,
+                                rx.badge("🤖 AI Active", color_scheme="green", size="2"),
+                                rx.badge("🔤 Basic Mode", color_scheme="yellow", size="2"),
+                            ),
+                            padding="2em 1em",
+                            align="center",
+                            spacing="2",
+                        ),
+                        background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                        width="100%",
+                    ),
+                    # Main content
+                    rx.center(
                     rx.box(
                         # Stage: Initial
                         rx.cond(
@@ -1677,7 +1666,12 @@ def smart_match_page() -> rx.Component:
                     ),
                     padding="1em",
                 ),
+                ),
             ),
+            # Desktop offset for sidebar and header
+            margin_left=["0", "0", "250px"],
+            padding_top=["0", "0", "60px"],
+            padding_bottom=["80px", "80px", "0"],
         ),
         footer(),
         bottom_nav(),
