@@ -16,6 +16,7 @@ from utils.auth import FirebaseAuth
 from utils.database import get_database
 from utils.smart_match import SmartMatchEngine
 from utils.translation import Translator
+from utils.chat import ChatManager
 
 # Initialize services (reusing your existing code!)
 FIREBASE_API_KEY = get_env('FIREBASE_API_KEY')
@@ -31,6 +32,12 @@ try:
     translator = Translator(GCP_PROJECT_ID)
 except Exception:
     translator = None
+
+# Initialize chat manager for smart replies
+try:
+    chat_manager = ChatManager(GEMINI_API_KEY)
+except Exception:
+    chat_manager = None
 
 # Available categories
 CATEGORIES = [
@@ -653,3 +660,278 @@ class AddServiceState(AuthState):
         else:
             self.error_message = "Failed to create service. Please try again."
             self.is_submitting = False
+
+
+class MessagesState(AuthState):
+    """State for Messages/Chat page"""
+
+    # Chat list
+    chats: List[Dict] = []
+    selected_chat_id: str = ""
+    selected_chat: Dict = {}
+
+    # Messages
+    messages: List[Dict] = []
+    translated_messages: List[Dict] = []
+
+    # Other participant info
+    other_user: Dict = {}
+
+    # Service info (if chat is about a service)
+    chat_service: Dict = {}
+
+    # Message input
+    message_input: str = ""
+
+    # Smart replies
+    smart_replies: List[str] = []
+    show_smart_replies: bool = False
+
+    # UI state
+    is_loading: bool = False
+    is_sending: bool = False
+    error_message: str = ""
+    current_language: str = "en"
+
+    def set_message_input(self, value: str):
+        self.message_input = value
+
+    def set_language(self, lang: str):
+        """Set the current language for translation"""
+        self.current_language = lang
+        # Re-translate messages when language changes
+        if self.messages:
+            self._translate_messages()
+
+    def load_chats(self):
+        """Load user's chat list with other user names"""
+        if not self.is_authenticated or not self.user:
+            return
+
+        self.is_loading = True
+        user_id = self.user.get("user_id")
+        raw_chats = db.get_user_chats(user_id)
+
+        # Enrich chats with other user's name
+        enriched_chats = []
+        for chat in raw_chats:
+            participants = chat.get("participants", [])
+            other_user_id = [p for p in participants if p != user_id]
+            if other_user_id:
+                other_profile = db.get_user_profile(other_user_id[0])
+                if other_profile:
+                    # Use display_name, or first_name + last_name, or email
+                    name = other_profile.get("display_name") or ""
+                    if not name:
+                        first = other_profile.get("first_name", "")
+                        last = other_profile.get("last_name", "")
+                        name = f"{first} {last}".strip()
+                    if not name:
+                        name = other_profile.get("email", "User")
+                    chat["other_user_name"] = name
+                else:
+                    chat["other_user_name"] = "User"
+            else:
+                chat["other_user_name"] = "User"
+            enriched_chats.append(chat)
+
+        self.chats = enriched_chats
+        self.is_loading = False
+
+        # If we have a chat_id from URL, select it
+        chat_id_from_url = self.router.page.params.get("chat", "")
+        if chat_id_from_url and not self.selected_chat_id:
+            self.select_chat(chat_id_from_url)
+
+    def select_chat(self, chat_id: str):
+        """Select a chat and load its messages"""
+        self.selected_chat_id = chat_id
+        self.show_smart_replies = False
+        self.smart_replies = []
+
+        # Get chat details
+        chat = db.get_chat(chat_id)
+        if not chat:
+            self.error_message = "Chat not found"
+            return
+
+        self.selected_chat = chat
+
+        # Get other participant
+        user_id = self.user.get("user_id")
+        other_user_id = [p for p in chat.get("participants", []) if p != user_id]
+        if other_user_id:
+            profile = db.get_user_profile(other_user_id[0])
+            self.other_user = profile if profile else {"display_name": "Unknown"}
+
+        # Get service info if available
+        service_id = chat.get("service_id")
+        if service_id:
+            service = db.get_service(service_id)
+            self.chat_service = service if service else {}
+
+        # Load messages
+        self._load_messages()
+
+    def _load_messages(self):
+        """Load messages for selected chat"""
+        if not self.selected_chat_id:
+            return
+
+        self.messages = db.get_chat_messages(self.selected_chat_id)
+
+        # Mark messages as read
+        user_id = self.user.get("user_id")
+        db.mark_messages_as_read(self.selected_chat_id, user_id)
+
+        # Translate messages
+        self._translate_messages()
+
+    def _translate_messages(self):
+        """Translate messages to current language"""
+        if not self.messages:
+            self.translated_messages = []
+            return
+
+        target_lang = self.current_language
+        translated = []
+
+        for msg in self.messages:
+            msg_lang = msg.get("language", "en")
+
+            if msg_lang == target_lang or not translator:
+                translated.append({**msg, "translated_text": msg.get("text", "")})
+            else:
+                # Check cache first
+                cached = db.get_message_translation(msg.get("id", ""), target_lang)
+                if cached:
+                    translated.append({**msg, "translated_text": cached})
+                else:
+                    # Translate
+                    try:
+                        trans_text = translator.translate_text(
+                            msg.get("text", ""),
+                            target_language=target_lang,
+                            source_language=msg_lang
+                        )
+                        if trans_text:
+                            db.save_message_translation(msg.get("id", ""), target_lang, trans_text)
+                            translated.append({**msg, "translated_text": trans_text})
+                        else:
+                            translated.append({**msg, "translated_text": msg.get("text", "")})
+                    except Exception:
+                        translated.append({**msg, "translated_text": msg.get("text", "")})
+
+        self.translated_messages = translated
+
+    def send_message(self):
+        """Send a message in the current chat"""
+        if not self.message_input.strip() or not self.selected_chat_id:
+            return
+
+        self.is_sending = True
+        self.error_message = ""
+
+        # Check message content with moderation
+        moderation_result = content_moderator.check_message_content(self.message_input)
+
+        if not moderation_result.get("approved", True):
+            reason = moderation_result.get('reason', 'Content policy violation')
+            self.error_message = f"⚠️ Message blocked: {reason}"
+            self.is_sending = False
+            # Return a toast notification as well
+            return rx.toast.error(f"Message blocked: {reason}", duration=5000)
+
+        # If approved, clear any previous error
+        self.error_message = ""
+
+        # Send message
+        user_id = self.user.get("user_id")
+        db.send_message(
+            self.selected_chat_id,
+            user_id,
+            self.message_input.strip(),
+            self.current_language
+        )
+
+        # Clear input and reload messages
+        self.message_input = ""
+        self.show_smart_replies = False
+        self._load_messages()
+        self.is_sending = False
+
+    def send_smart_reply(self, reply: str):
+        """Send a smart reply"""
+        # Check content first
+        moderation_result = content_moderator.check_message_content(reply)
+
+        if not moderation_result.get("approved", True):
+            self.error_message = f"Reply not sent: {moderation_result.get('reason', 'Content policy violation')}"
+            return
+
+        user_id = self.user.get("user_id")
+        db.send_message(
+            self.selected_chat_id,
+            user_id,
+            reply,
+            self.current_language
+        )
+
+        self.show_smart_replies = False
+        self.smart_replies = []
+        self._load_messages()
+
+    def generate_smart_replies(self):
+        """Generate AI-powered smart reply suggestions"""
+        if not chat_manager or not chat_manager.is_gemini_enabled():
+            return
+
+        if not self.messages:
+            return
+
+        # Build conversation history
+        user_id = self.user.get("user_id")
+        other_name = self.other_user.get("display_name", "Other")
+
+        conv_history = [
+            {
+                "sender": "You" if m.get("sender_id") == user_id else other_name,
+                "text": m.get("text", "")
+            }
+            for m in self.messages[-5:]
+        ]
+
+        replies = chat_manager.generate_smart_replies(conv_history, self.current_language)
+
+        if replies:
+            self.smart_replies = replies
+            self.show_smart_replies = True
+
+    def refresh_messages(self):
+        """Refresh messages (for polling)"""
+        if self.selected_chat_id:
+            self._load_messages()
+
+    def get_unread_count(self, chat: Dict) -> int:
+        """Get unread message count for a chat"""
+        user_id = self.user.get("user_id")
+        messages = db.get_chat_messages(chat.get("id", ""))
+        return sum(
+            1 for m in messages
+            if not m.get("read", False) and m.get("sender_id") != user_id
+        )
+
+    @rx.var
+    def has_chats(self) -> bool:
+        """Check if user has any chats"""
+        return len(self.chats) > 0
+
+    @rx.var
+    def has_selected_chat(self) -> bool:
+        """Check if a chat is selected"""
+        return bool(self.selected_chat_id)
+
+    @rx.var
+    def is_gemini_enabled(self) -> bool:
+        """Check if smart features are available"""
+        return chat_manager is not None and chat_manager.is_gemini_enabled()
