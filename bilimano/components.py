@@ -41,37 +41,61 @@ CATEGORY_ICONS = {
 }
 
 
-def language_selector() -> rx.Component:
+def language_selector(compact: bool = False) -> rx.Component:
     """Language selector dropdown - triggers UI and service translation"""
     from .state import ServiceState, ServiceDetailState, MessagesState, SmartMatchState
 
-    def on_language_change(lang: str):
-        """Handle language change - update UI, services, and service detail"""
-        return [
-            I18nState.set_language(lang),
-            ServiceState.set_language_and_translate(lang),
-            ServiceDetailState.set_language(lang),
-            MessagesState.set_language(lang),
-            SmartMatchState.set_language(lang),
-        ]
-
-    return rx.select.root(
-        rx.select.trigger(
-            placeholder="🌍",
-            variant="ghost",
-            color="white",
-        ),
-        rx.select.content(
-            rx.foreach(
-                I18nState.languages_list,
-                lambda lang: rx.select.item(
-                    lang["name"],
-                    value=lang["code"],
+    def make_lang_item(lang_code: str, lang_name: str) -> rx.Component:
+        """Create a language menu item"""
+        return rx.menu.item(
+            rx.hstack(
+                rx.text(lang_name),
+                rx.spacer(),
+                rx.cond(
+                    I18nState.current_language == lang_code,
+                    rx.icon("check", size=16, color=COLORS["primary"]),
+                    rx.fragment(),
                 ),
+                width="100%",
+            ),
+            on_click=[
+                I18nState.set_language(lang_code),
+                ServiceState.set_language_and_translate(lang_code),
+                ServiceDetailState.set_language(lang_code),
+                MessagesState.set_language(lang_code),
+                SmartMatchState.set_language(lang_code),
+            ],
+        )
+
+    return rx.menu.root(
+        rx.menu.trigger(
+            rx.button(
+                rx.hstack(
+                    rx.icon("globe", size=18),
+                    rx.cond(
+                        compact,
+                        rx.fragment(),
+                        rx.text(
+                            I18nState.current_language.upper(),
+                            font_size="0.85em",
+                            font_weight="500",
+                        ),
+                    ),
+                    spacing="2",
+                    align="center",
+                ),
+                variant="ghost",
+                color_scheme="gray",
+                size="2",
+                cursor="pointer",
             ),
         ),
-        value=I18nState.current_language,
-        on_change=on_language_change,
+        rx.menu.content(
+            make_lang_item("en", "English"),
+            make_lang_item("es", "Español"),
+            make_lang_item("ru", "Русский"),
+            make_lang_item("ar", "العربية"),
+        ),
     )
 
 
@@ -180,6 +204,8 @@ def mobile_header() -> rx.Component:
                 _hover={"text_decoration": "none"},
             ),
             rx.spacer(),
+            # Language selector (compact for mobile)
+            language_selector(compact=True),
             # Notification bell - links to messages
             rx.link(
                 rx.box(
@@ -351,7 +377,7 @@ def desktop_header() -> rx.Component:
                                     color="#1F2937",
                                 ),
                                 rx.text(
-                                    "Customer",
+                                    I18nState.txt_customer,
                                     font_size="0.75em",
                                     color=COLORS["gray"],
                                 ),
