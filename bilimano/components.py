@@ -144,30 +144,31 @@ def bottom_nav() -> rx.Component:
 
 
 def mobile_header() -> rx.Component:
-    """Simple mobile header with logo and notification"""
+    """Simple mobile header matching the design mockup"""
     from .state import AuthState
 
     return rx.box(
         rx.hstack(
-            # Logo
+            # Logo and welcome
             rx.link(
                 rx.hstack(
+                    # Logo icon
                     rx.box(
-                        rx.icon("layers", size=24, color="white"),
+                        rx.icon("layers", size=22, color="white"),
                         background=COLORS["primary"],
-                        padding="0.5em",
-                        border_radius="8px",
+                        padding="0.6em",
+                        border_radius="10px",
                     ),
                     rx.vstack(
-                        rx.text("Bilimano", font_weight="bold", font_size="1.1em"),
+                        rx.text("Bilimano", font_weight="600", font_size="1.1em", color="#1F2937"),
                         rx.cond(
                             AuthState.is_authenticated,
-                            rx.text(
-                                f"Welcome back",
-                                font_size="0.75em",
-                                color=COLORS["gray"],
+                            # Show "Welcome back" when logged in
+                            rx.hstack(
+                                rx.text("Welcome back", font_size="0.8em", color=COLORS["gray"]),
+                                spacing="1",
                             ),
-                            rx.text("Find services", font_size="0.75em", color=COLORS["gray"]),
+                            rx.text("Find local services", font_size="0.8em", color=COLORS["gray"]),
                         ),
                         spacing="0",
                         align_items="start",
@@ -179,86 +180,288 @@ def mobile_header() -> rx.Component:
                 _hover={"text_decoration": "none"},
             ),
             rx.spacer(),
-            # Language selector
-            language_selector(),
-            # Notification icon
-            rx.icon("bell", size=20, color=COLORS["gray"]),
+            # Notification bell - links to messages
+            rx.link(
+                rx.box(
+                    rx.icon("bell", size=22, color=COLORS["gray"]),
+                    padding="0.5em",
+                    border_radius="50%",
+                    _hover={"background": "#F3F4F6"},
+                ),
+                href="/messages",
+            ),
             width="100%",
-            padding="1em",
+            padding="0.75em 1em",
             align="center",
         ),
         background="white",
         border_bottom="1px solid #E5E7EB",
+        position="sticky",
+        top="0",
+        z_index="999",
         display=["flex", "flex", "none"],  # Only show on mobile/tablet
     )
 
 
-def navbar() -> rx.Component:
-    """Navigation bar - desktop version"""
-    from .state import AuthState
+def sidebar_nav() -> rx.Component:
+    """Left sidebar navigation for desktop"""
+    from .state import AuthState, MessagesState
 
-    return rx.fragment(
-        # Mobile header
-        mobile_header(),
-        # Desktop navbar
-        rx.box(
+    def nav_item(icon: str, label: rx.Var, href: str, badge: int = 0) -> rx.Component:
+        """Single navigation item"""
+        return rx.link(
             rx.hstack(
-                # Logo
-                rx.link(
-                    rx.hstack(
-                        rx.box(
-                            rx.icon("layers", size=24, color="white"),
-                            background="rgba(255,255,255,0.2)",
-                            padding="0.5em",
-                            border_radius="8px",
-                        ),
-                        rx.heading("Bilimano", size="5", color="white"),
-                        spacing="2",
-                    ),
-                    href="/",
-                    _hover={"text_decoration": "none"},
-                ),
+                rx.icon(icon, size=20, color=COLORS["gray"]),
+                rx.text(label, color="#1F2937", font_size="0.95em"),
                 rx.spacer(),
-                # Nav links
-                rx.hstack(
-                    rx.link(I18nState.txt_browse, href="/browse", color="white", _hover={"opacity": 0.8}),
-                    rx.link(I18nState.txt_smart_match, href="/smart-match", color="white", _hover={"opacity": 0.8}),
-                    rx.link(I18nState.txt_add_service, href="/add-service", color="white", _hover={"opacity": 0.8}),
-                    rx.link(I18nState.txt_messages, href="/messages", color="white", _hover={"opacity": 0.8}),
-                    spacing="6",
+                rx.cond(
+                    badge > 0,
+                    rx.badge(str(badge), color_scheme="red", size="1"),
+                    rx.fragment(),
                 ),
+                width="100%",
+                padding="0.75em 1em",
+                align="center",
+                _hover={"background": "#F3F4F6", "border_radius": "8px"},
+            ),
+            href=href,
+            width="100%",
+            _hover={"text_decoration": "none"},
+        )
+
+    return rx.box(
+        rx.vstack(
+            # Logo
+            rx.link(
+                rx.hstack(
+                    rx.box(
+                        rx.icon("layers", size=22, color="white"),
+                        background=COLORS["primary"],
+                        padding="0.6em",
+                        border_radius="10px",
+                    ),
+                    rx.heading("Bilimano", size="5", color="#1F2937"),
+                    spacing="3",
+                    align="center",
+                ),
+                href="/",
+                _hover={"text_decoration": "none"},
+                padding="1em",
+            ),
+            rx.divider(width="100%"),
+            # Navigation items
+            rx.vstack(
+                nav_item("home", I18nState.txt_home, "/"),
+                nav_item("sparkles", I18nState.txt_smart_match, "/smart-match"),
+                nav_item("search", I18nState.txt_browse, "/browse"),
+                nav_item("message-square", I18nState.txt_messages, "/messages"),
+                nav_item("user", I18nState.txt_profile, "/profile"),
+                spacing="1",
+                width="100%",
+                padding="0.5em",
+            ),
+            rx.spacer(),
+            # Bottom section - Add service button
+            rx.box(
+                rx.link(
+                    rx.button(
+                        rx.hstack(
+                            rx.icon("plus", size=18),
+                            rx.text(I18nState.txt_add_service),
+                            spacing="2",
+                        ),
+                        width="100%",
+                        color_scheme="blue",
+                    ),
+                    href="/add-service",
+                    width="100%",
+                ),
+                padding="1em",
+                width="100%",
+            ),
+            spacing="0",
+            height="100%",
+            width="100%",
+        ),
+        width="250px",
+        min_width="250px",
+        height="100vh",
+        background="white",
+        border_right="1px solid #E5E7EB",
+        position="fixed",
+        left="0",
+        top="0",
+        z_index="100",
+        display=["none", "none", "flex"],
+    )
+
+
+def desktop_header() -> rx.Component:
+    """Desktop header with search bar, notifications, and user profile"""
+    from .state import AuthState, ServiceState, ProfileState
+
+    return rx.box(
+        rx.hstack(
+            # Search bar in center
+            rx.box(
+                rx.hstack(
+                    rx.icon("search", size=18, color=COLORS["gray"]),
+                    rx.input(
+                        placeholder=I18nState.txt_search_placeholder,
+                        value=ServiceState.search_query,
+                        on_change=ServiceState.set_search_query,
+                        width="100%",
+                        size="2",
+                        variant="soft",
+                        style={"border": "none", "background": "transparent"},
+                    ),
+                    padding="0.4em 1em",
+                    align="center",
+                ),
+                background="#F3F4F6",
+                border_radius="10px",
+                width="400px",
+                max_width="50%",
+            ),
+            rx.spacer(),
+            # Right side - notifications and user
+            rx.hstack(
                 # Language selector
                 language_selector(),
-                # Auth buttons
+                # Notification bell
+                rx.link(
+                    rx.box(
+                        rx.icon("bell", size=20, color=COLORS["gray"]),
+                        padding="0.5em",
+                        border_radius="50%",
+                        _hover={"background": "#F3F4F6"},
+                    ),
+                    href="/messages",
+                ),
+                # User profile
                 rx.cond(
                     AuthState.is_authenticated,
-                    rx.hstack(
-                        rx.link(I18nState.txt_profile, href="/profile", color="white"),
-                        rx.button(
-                            I18nState.txt_sign_out,
-                            on_click=AuthState.sign_out,
-                            variant="outline",
-                            color_scheme="gray",
-                            size="2",
+                    rx.link(
+                        rx.hstack(
+                            rx.vstack(
+                                rx.text(
+                                    ProfileState.display_name,
+                                    font_weight="500",
+                                    font_size="0.9em",
+                                    color="#1F2937",
+                                ),
+                                rx.text(
+                                    "Customer",
+                                    font_size="0.75em",
+                                    color=COLORS["gray"],
+                                ),
+                                spacing="0",
+                                align_items="end",
+                            ),
+                            rx.cond(
+                                ProfileState.avatar_url != "",
+                                rx.image(
+                                    src=ProfileState.avatar_url,
+                                    width="36px",
+                                    height="36px",
+                                    border_radius="50%",
+                                    object_fit="cover",
+                                ),
+                                rx.avatar(fallback="U", size="3"),
+                            ),
+                            spacing="2",
+                            align="center",
                         ),
-                        spacing="4",
+                        href="/profile",
+                        _hover={"text_decoration": "none"},
                     ),
                     rx.link(
-                        rx.button(I18nState.txt_sign_in, variant="solid", color_scheme="blue", size="2"),
+                        rx.button(I18nState.txt_sign_in, color_scheme="blue", size="2"),
                         href="/login",
                     ),
                 ),
-                width="100%",
-                padding="4",
+                spacing="4",
                 align="center",
             ),
-            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
-            position="sticky",
-            top="0",
-            z_index="1000",
             width="100%",
-            display=["none", "none", "flex"],  # Only show on desktop
+            padding="0.75em 1.5em",
+            align="center",
         ),
+        background="white",
+        border_bottom="1px solid #E5E7EB",
+        position="fixed",
+        top="0",
+        left="250px",  # Offset by sidebar width
+        right="0",
+        z_index="99",
+        display=["none", "none", "flex"],
+    )
+
+
+def desktop_welcome_hero() -> rx.Component:
+    """Welcome hero card for desktop with user name"""
+    from .state import AuthState, ProfileState
+
+    return rx.box(
+        rx.hstack(
+            rx.vstack(
+                rx.heading(
+                    rx.cond(
+                        AuthState.is_authenticated,
+                        rx.fragment("Welcome back, ", ProfileState.display_name, "!"),
+                        I18nState.txt_hero_title,
+                    ),
+                    size="6",
+                    color="white",
+                ),
+                rx.text(
+                    I18nState.txt_search_any_language,
+                    color="rgba(255,255,255,0.9)",
+                    font_size="0.95em",
+                ),
+                rx.link(
+                    rx.button(
+                        rx.hstack(
+                            rx.text("✨"),
+                            rx.text(I18nState.txt_try_smart_match),
+                            spacing="2",
+                        ),
+                        variant="solid",
+                        size="3",
+                        style={
+                            "background": "white",
+                            "color": COLORS["primary"],
+                            "border_radius": "10px",
+                        },
+                    ),
+                    href="/smart-match",
+                ),
+                align_items="start",
+                spacing="3",
+            ),
+            rx.spacer(),
+            # Optional: Add illustration or icon here
+            padding="2em",
+            width="100%",
+            align="center",
+        ),
+        background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+        border_radius="16px",
+        width="100%",
+        margin_bottom="1.5em",
+        display=["none", "none", "flex"],
+    )
+
+
+def navbar() -> rx.Component:
+    """Navigation bar - combines mobile header and desktop sidebar/header"""
+    return rx.fragment(
+        # Mobile header
+        mobile_header(),
+        # Desktop sidebar
+        sidebar_nav(),
+        # Desktop header
+        desktop_header(),
     )
 
 
@@ -447,11 +650,14 @@ def service_card_new(service: Dict) -> rx.Component:
                         spacing="1",
                     ),
                     rx.spacer(),
-                    rx.hstack(
-                        rx.text("€", color=COLORS["green"], font_weight="bold", font_size="1.1em"),
-                        rx.text(service["price"], color=COLORS["green"], font_weight="bold", font_size="1.1em"),
-                        rx.text("/hr", color=COLORS["green"], font_weight="bold", font_size="1.1em"),
-                        spacing="0",
+                    # Price display
+                    rx.text(
+                        "€",
+                        service["price"],
+                        "/hr",
+                        color=COLORS["green"],
+                        font_weight="bold",
+                        font_size="1.1em",
                     ),
                     width="100%",
                 ),
@@ -659,4 +865,36 @@ def page_wrapper(*children, padding_bottom: str = "80px") -> rx.Component:
     return rx.box(
         *children,
         padding_bottom=[padding_bottom, padding_bottom, "0"],  # Extra padding on mobile for bottom nav
+    )
+
+
+def desktop_layout(*children, on_mount=None) -> rx.Component:
+    """
+    Full page layout with sidebar navigation for desktop.
+    Handles mobile bottom nav and desktop sidebar offset automatically.
+    """
+    return rx.box(
+        # Navigation (mobile header + desktop sidebar + desktop header)
+        navbar(),
+        # Main content wrapper with desktop offset
+        rx.box(
+            *children,
+            # Mobile: no offset, Desktop: offset by sidebar width
+            margin_left=["0", "0", "250px"],
+            # Desktop: offset for fixed header
+            padding_top=["0", "0", "60px"],
+            # Mobile: extra padding for bottom nav
+            padding_bottom=["80px", "80px", "0"],
+            min_height="100vh",
+            width="100%",
+        ),
+        # Footer
+        footer(),
+        # Bottom navigation (mobile only)
+        bottom_nav(),
+        min_height="100vh",
+        display="flex",
+        flex_direction="column",
+        background="#FAFAFA",
+        on_mount=on_mount,
     )
