@@ -115,7 +115,7 @@ def index() -> rx.Component:
             display=["block", "block", "none"],
             width="100%",
         ),
-        on_mount=ServiceState.load_services,
+        on_mount=[ServiceState.load_services, ProfileState.load_profile],
     )
 
 
