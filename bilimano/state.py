@@ -300,6 +300,7 @@ class ServiceState(rx.State):
                 s for s in result
                 if query in s.get("title", "").lower()
                 or query in s.get("description", "").lower()
+                or query in s.get("location", "").lower()
             ]
 
         return result
