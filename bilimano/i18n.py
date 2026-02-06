@@ -326,6 +326,55 @@ class I18nState(rx.State):
     def txt_step3_desc(self) -> str:
         return UI_TRANSLATIONS.get(self.current_language, {}).get("step3_desc", "Schedule and confirm service")
 
+    # Messages page translations
+    @rx.var
+    def txt_conversations(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("conversations", "Conversations")
+
+    @rx.var
+    def txt_no_messages(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("no_messages", "No messages yet")
+
+    @rx.var
+    def txt_select_conversation(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("select_conversation", "Select a conversation")
+
+    @rx.var
+    def txt_type_message(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("type_message", "Type a message...")
+
+    @rx.var
+    def txt_send(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("send", "Send")
+
+    @rx.var
+    def txt_smart_replies(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("smart_replies", "Smart Replies")
+
+    @rx.var
+    def txt_get_suggestions(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("get_suggestions", "Get Suggestions")
+
+    @rx.var
+    def txt_chat_with(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("chat_with", "Chat with")
+
+    @rx.var
+    def txt_about_service(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("about_service", "About")
+
+    @rx.var
+    def txt_original(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("original", "Original")
+
+    @rx.var
+    def txt_ai_enabled(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("ai_enabled", "AI Enabled")
+
+    @rx.var
+    def txt_new_messages(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("new_messages", "new")
+
 
 def t(key: str, lang: str = "en") -> str:
     """
