@@ -11,7 +11,7 @@ from .i18n import I18nState, SUPPORTED_LANGUAGES
 
 def language_selector() -> rx.Component:
     """Language selector dropdown - triggers UI and service translation"""
-    from .state import ServiceState, ServiceDetailState
+    from .state import ServiceState, ServiceDetailState, MessagesState
 
     def on_language_change(lang: str):
         """Handle language change - update UI, services, and service detail"""
@@ -19,6 +19,7 @@ def language_selector() -> rx.Component:
             I18nState.set_language(lang),
             ServiceState.set_language_and_translate(lang),
             ServiceDetailState.set_language(lang),
+            MessagesState.set_language(lang),
         ]
 
     return rx.select.root(
