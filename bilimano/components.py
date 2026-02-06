@@ -968,7 +968,8 @@ def desktop_layout(*children, on_mount=None) -> rx.Component:
             # Mobile: extra padding for bottom nav
             padding_bottom=["80px", "80px", "0"],
             min_height="100vh",
-            width="100%",
+            # Width accounts for sidebar on desktop
+            width=["100%", "100%", "calc(100% - 250px)"],
         ),
         # Footer
         footer(),
@@ -978,5 +979,6 @@ def desktop_layout(*children, on_mount=None) -> rx.Component:
         display="flex",
         flex_direction="column",
         background="#FAFAFA",
+        overflow_x="hidden",
         on_mount=on_mount,
     )
