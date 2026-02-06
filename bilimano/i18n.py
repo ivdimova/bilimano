@@ -483,6 +483,10 @@ class I18nState(rx.State):
     def txt_my_bookings(self) -> str:
         return UI_TRANSLATIONS.get(self.current_language, {}).get("my_bookings", "My Bookings")
 
+    @rx.var
+    def txt_customer(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("customer", "Customer")
+
 
 def t(key: str, lang: str = "en") -> str:
     """
