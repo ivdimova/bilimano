@@ -5,6 +5,7 @@ Reusable components for the app - New Mobile-First Design
 
 import reflex as rx
 from typing import Dict
+from datetime import datetime
 
 from .i18n import I18nState, SUPPORTED_LANGUAGES
 
@@ -445,7 +446,7 @@ def desktop_welcome_hero() -> rx.Component:
                 rx.heading(
                     rx.cond(
                         AuthState.is_authenticated,
-                        rx.fragment("Welcome back, ", ProfileState.display_name, "!"),
+                        rx.fragment("Welcome back, ", ProfileState.welcome_name, "!"),
                         I18nState.txt_hero_title,
                     ),
                     size="6",
@@ -929,9 +930,10 @@ def auth_form() -> rx.Component:
 
 def footer() -> rx.Component:
     """Simple footer - hidden on mobile when bottom nav is visible"""
+    current_year = datetime.now().year
     return rx.box(
         rx.text(
-            "© 2024 Bilimano. All rights reserved.",
+            f"© {current_year} Bilimano. All rights reserved.",
             color="gray",
             font_size="0.9em",
             text_align="center",
