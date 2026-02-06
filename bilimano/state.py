@@ -935,3 +935,267 @@ class MessagesState(AuthState):
     def is_gemini_enabled(self) -> bool:
         """Check if smart features are available"""
         return chat_manager is not None and chat_manager.is_gemini_enabled()
+
+
+class SmartMatchState(AuthState):
+    """State for Smart Match AI-powered service discovery"""
+
+    # Stage: "initial", "gathering", "results"
+    stage: str = "initial"
+
+    # Conversation history
+    conversation: List[Dict] = []
+
+    # User intent extracted by AI
+    intent: Dict = {}
+
+    # Search results
+    results: List[Dict] = []
+
+    # User input
+    user_input: str = ""
+
+    # UI state
+    is_loading: bool = False
+    error_message: str = ""
+    current_language: str = "en"
+
+    # Services loaded from database
+    all_services: List[Dict] = []
+
+    def set_user_input(self, value: str):
+        self.user_input = value
+
+    def set_language(self, lang: str):
+        """Set the current language"""
+        self.current_language = lang
+
+    def load_services(self):
+        """Load services for matching"""
+        self.all_services = db.get_all_services(limit=100)
+
+    def start_search(self):
+        """Process initial search query"""
+        if not self.user_input.strip():
+            return
+
+        self.is_loading = True
+        self.error_message = ""
+
+        # Add user message to conversation
+        self.conversation = self.conversation + [{
+            "role": "user",
+            "content": self.user_input,
+        }]
+
+        query = self.user_input
+        self.user_input = ""
+
+        # Try AI intent extraction
+        if content_moderator and content_moderator.is_enabled():
+            try:
+                intent = content_moderator.extract_user_intent(query, self.current_language)
+
+                if intent:
+                    self.intent = intent
+
+                    # Check if we need more info
+                    if intent.get("service_type") and not intent.get("location"):
+                        # Get categories for clarifying questions
+                        categories = list(set(
+                            s.get("category", "") for s in self.all_services if s.get("category")
+                        ))
+                        questions = content_moderator.generate_clarifying_questions(
+                            intent, categories, self.current_language
+                        )
+
+                        if questions:
+                            self.conversation = self.conversation + [{
+                                "role": "assistant",
+                                "content": questions[0],
+                            }]
+                            self.stage = "gathering"
+                            self.is_loading = False
+                            return
+
+                    # Have enough info, go to results
+                    self._find_matches()
+                    self.stage = "results"
+                else:
+                    # AI failed, use simple search
+                    self.intent = {"query": query}
+                    self._find_matches()
+                    self.stage = "results"
+            except Exception:
+                # Fallback to simple search
+                self.intent = {"query": query}
+                self._find_matches()
+                self.stage = "results"
+        else:
+            # No AI, use simple search
+            self.intent = {"query": query}
+            self._find_matches()
+            self.stage = "results"
+
+        self.is_loading = False
+
+    def continue_conversation(self):
+        """Process follow-up in gathering stage"""
+        if not self.user_input.strip():
+            return
+
+        self.is_loading = True
+
+        # Add to conversation
+        self.conversation = self.conversation + [{
+            "role": "user",
+            "content": self.user_input,
+        }]
+
+        follow_up = self.user_input
+        self.user_input = ""
+
+        # Update intent with AI
+        if content_moderator and content_moderator.is_enabled():
+            try:
+                full_context = " ".join(
+                    m["content"] for m in self.conversation if m["role"] == "user"
+                )
+                intent = content_moderator.extract_user_intent(full_context, self.current_language)
+                if intent:
+                    self.intent = intent
+            except Exception:
+                pass
+
+        # Move to results
+        self._find_matches()
+        self.stage = "results"
+        self.is_loading = False
+
+    def skip_to_results(self):
+        """Skip gathering and go directly to results"""
+        self._find_matches()
+        self.stage = "results"
+
+    def _find_matches(self):
+        """Find matching services based on intent"""
+        ranked_services = []
+
+        if content_moderator and content_moderator.is_enabled() and self.intent:
+            try:
+                # Build query from intent
+                structured_query = f"{self.intent.get('service_type', '')} {self.intent.get('location', '')} {self.intent.get('requirements', '')}".strip()
+                query_text = structured_query if structured_query else self.intent.get("query", "")
+
+                # Search and rank
+                candidates = content_moderator.search_services(query_text, self.all_services, top_n=10)
+                ranked = content_moderator.rank_services(
+                    user_requirements=self.intent,
+                    services=candidates,
+                    user_location=self.intent.get("location"),
+                    user_language=self.current_language,
+                    top_n=5
+                )
+
+                # Filter by confidence
+                ranked_services = [s for s in ranked if s.get("match_score", 0) >= 50]
+
+                # Generate recommendation message
+                if ranked_services:
+                    rec_msg = content_moderator.generate_recommendation_message(
+                        ranked_services, self.current_language
+                    )
+                    self.conversation = self.conversation + [{
+                        "role": "assistant",
+                        "content": rec_msg,
+                    }]
+
+            except Exception:
+                # Fallback to keyword matching
+                ranked_services = self._keyword_match()
+        else:
+            # Fallback to keyword matching
+            ranked_services = self._keyword_match()
+
+        # Enrich results with provider info
+        enriched = []
+        for service in ranked_services:
+            provider = db.get_user_profile(service.get("user_id"))
+            service["provider_name"] = (
+                provider.get("display_name") or
+                f"{provider.get('first_name', '')} {provider.get('last_name', '')}".strip() or
+                "Unknown"
+            ) if provider else "Unknown"
+            enriched.append(service)
+
+        self.results = enriched
+
+    def _keyword_match(self) -> List[Dict]:
+        """Simple keyword-based matching fallback"""
+        from utils.smart_match import calculate_simple_match_score
+
+        query = self.intent.get("query", "") if self.intent else ""
+        keywords = query.lower().split()
+
+        scored = []
+        for service in self.all_services:
+            score = calculate_simple_match_score(service, keywords)
+            if score > 0:
+                service_copy = service.copy()
+                service_copy["match_score"] = score
+                scored.append(service_copy)
+
+        return sorted(scored, key=lambda x: x["match_score"], reverse=True)[:5]
+
+    def contact_provider(self, service_id: str, provider_id: str):
+        """Start a chat with a service provider"""
+        if not self.is_authenticated:
+            return rx.redirect("/login")
+
+        user_id = self.user.get("user_id")
+
+        # Don't contact yourself
+        if user_id == provider_id:
+            return rx.toast.error("You can't contact yourself")
+
+        # Create or get chat
+        chat_id = db.get_or_create_chat(user_id, provider_id, service_id)
+
+        if chat_id:
+            return rx.redirect(f"/messages?chat={chat_id}")
+        else:
+            return rx.toast.error("Failed to start conversation")
+
+    def start_over(self):
+        """Reset to initial state"""
+        self.stage = "initial"
+        self.conversation = []
+        self.intent = {}
+        self.results = []
+        self.user_input = ""
+        self.error_message = ""
+
+    @rx.var
+    def is_ai_enabled(self) -> bool:
+        """Check if AI is available"""
+        return content_moderator is not None and content_moderator.is_enabled()
+
+    @rx.var
+    def has_results(self) -> bool:
+        """Check if there are search results"""
+        return len(self.results) > 0
+
+    @rx.var
+    def is_initial_stage(self) -> bool:
+        """Check if in initial stage"""
+        return self.stage == "initial"
+
+    @rx.var
+    def is_gathering_stage(self) -> bool:
+        """Check if in gathering stage"""
+        return self.stage == "gathering"
+
+    @rx.var
+    def is_results_stage(self) -> bool:
+        """Check if in results stage"""
+        return self.stage == "results"

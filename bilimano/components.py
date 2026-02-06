@@ -11,7 +11,7 @@ from .i18n import I18nState, SUPPORTED_LANGUAGES
 
 def language_selector() -> rx.Component:
     """Language selector dropdown - triggers UI and service translation"""
-    from .state import ServiceState, ServiceDetailState, MessagesState
+    from .state import ServiceState, ServiceDetailState, MessagesState, SmartMatchState
 
     def on_language_change(lang: str):
         """Handle language change - update UI, services, and service detail"""
@@ -20,6 +20,7 @@ def language_selector() -> rx.Component:
             ServiceState.set_language_and_translate(lang),
             ServiceDetailState.set_language(lang),
             MessagesState.set_language(lang),
+            SmartMatchState.set_language(lang),
         ]
 
     return rx.select.root(
@@ -63,6 +64,7 @@ def navbar() -> rx.Component:
             # Nav links (hidden on mobile, shown on desktop) - translated
             rx.hstack(
                 rx.link(I18nState.txt_browse, href="/browse", color="white", _hover={"opacity": 0.8}),
+                rx.link(I18nState.txt_smart_match, href="/smart-match", color="white", _hover={"opacity": 0.8}),
                 rx.link(I18nState.txt_add_service, href="/add-service", color="white", _hover={"opacity": 0.8}),
                 rx.link(I18nState.txt_messages, href="/messages", color="white", _hover={"opacity": 0.8}),
                 spacing="6",

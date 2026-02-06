@@ -6,7 +6,7 @@ Main application file with all pages
 import reflex as rx
 from .state import (
     AuthState, ServiceState, AddServiceState, ProfileState,
-    ServiceDetailState, MessagesState, CATEGORIES
+    ServiceDetailState, MessagesState, SmartMatchState, CATEGORIES
 )
 from .components import navbar, service_card, hero_section, auth_form, footer
 from .i18n import I18nState
@@ -1276,6 +1276,337 @@ def messages_page() -> rx.Component:
     )
 
 
+# ============== SMART MATCH PAGE ==============
+
+def smart_match_result_card(service: dict, index: int) -> rx.Component:
+    """Render a single smart match result card"""
+    # Use rx.match for rank emoji based on index
+    rank_emoji = rx.match(
+        index,
+        (0, "🥇"),
+        (1, "🥈"),
+        (2, "🥉"),
+        "⭐",
+    )
+    match_score = service.get("match_score", 0)
+    service_id = service.get("id", "")
+    provider_id = service.get("user_id", "")
+    provider_name = service.get("provider_name", "Unknown")
+
+    return rx.card(
+        rx.vstack(
+            # Header with rank and score
+            rx.hstack(
+                rx.hstack(
+                    rx.text(rank_emoji, font_size="1.5em"),
+                    rx.heading(service.get("title", "Service"), size="4"),
+                    spacing="2",
+                ),
+                rx.spacer(),
+                rx.badge(
+                    f"{match_score}% Match",
+                    color_scheme="green",
+                    size="2",
+                ),
+                width="100%",
+                align="center",
+            ),
+            # Details
+            rx.hstack(
+                rx.vstack(
+                    rx.text(f"📁 {service.get('category', 'N/A')}", font_size="0.9em"),
+                    rx.text(f"📍 {service.get('location', 'N/A')}", font_size="0.9em"),
+                    rx.text(f"⭐ {service.get('average_rating', 0)} ({service.get('review_count', 0)} reviews)", font_size="0.9em"),
+                    align_items="start",
+                    spacing="1",
+                ),
+                rx.spacer(),
+                rx.vstack(
+                    rx.text(I18nState.txt_provider, font_size="0.85em", color="gray"),
+                    rx.text(provider_name, font_weight="bold"),
+                    align_items="end",
+                    spacing="1",
+                ),
+                width="100%",
+            ),
+            # Description (truncated in CSS)
+            rx.text(
+                service.get("description", ""),
+                color="gray",
+                font_size="0.9em",
+                no_of_lines=3,
+            ),
+            # AI Reasoning (if available)
+            rx.cond(
+                service.get("match_reasoning", "") != "",
+                rx.box(
+                    rx.hstack(
+                        rx.text("💡", font_size="0.9em"),
+                        rx.text(service.get("match_reasoning", ""), font_size="0.85em", color="gray"),
+                        spacing="2",
+                    ),
+                    padding="0.5em",
+                    background="#f8f9fa",
+                    border_radius="5px",
+                    width="100%",
+                ),
+            ),
+            # Contact button
+            rx.button(
+                f"💬 {I18nState.txt_contact} {provider_name}",
+                on_click=lambda: SmartMatchState.contact_provider(service_id, provider_id),
+                color_scheme="blue",
+                width="100%",
+            ),
+            spacing="3",
+            width="100%",
+        ),
+        width="100%",
+        padding="4",
+    )
+
+
+def smart_match_page() -> rx.Component:
+    """Smart Match - AI-powered service discovery"""
+    return rx.box(
+        navbar(),
+        # Auth check
+        rx.cond(
+            ~SmartMatchState.is_authenticated,
+            # Not authenticated
+            rx.center(
+                rx.vstack(
+                    rx.text("🔒", font_size="3em"),
+                    rx.heading(I18nState.txt_sign_in_required, size="5"),
+                    rx.text("Please sign in to use Smart Match", color="gray"),
+                    rx.link(
+                        rx.button(I18nState.txt_sign_in, color_scheme="blue"),
+                        href="/login",
+                    ),
+                    spacing="4",
+                    align="center",
+                ),
+                padding="4em",
+                min_height="60vh",
+            ),
+            # Authenticated
+            rx.box(
+                # Header
+                rx.box(
+                    rx.vstack(
+                        rx.heading(I18nState.txt_smart_match, size="7", color="white"),
+                        rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
+                        # AI Status badge
+                        rx.cond(
+                            SmartMatchState.is_ai_enabled,
+                            rx.badge("🤖 AI Active", color_scheme="green", size="2"),
+                            rx.badge("🔤 Basic Mode", color_scheme="yellow", size="2"),
+                        ),
+                        padding="2em 1em",
+                        align="center",
+                        spacing="2",
+                    ),
+                    background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                    width="100%",
+                ),
+                # Main content
+                rx.center(
+                    rx.box(
+                        # Stage: Initial
+                        rx.cond(
+                            SmartMatchState.is_initial_stage,
+                            rx.vstack(
+                                rx.heading(f"👋 {I18nState.txt_welcome_smart_match}", size="5"),
+                                rx.text(
+                                    "Tell me what service you're looking for, and I'll find the best matches for you.",
+                                    color="gray",
+                                    text_align="center",
+                                ),
+                                rx.vstack(
+                                    rx.text("Try saying:", font_weight="bold"),
+                                    rx.text("• 'I need someone to walk my dog on weekdays'", color="gray", font_size="0.9em"),
+                                    rx.text("• 'Looking for a house cleaner in Madrid'", color="gray", font_size="0.9em"),
+                                    rx.text("• 'Need a math tutor for my teenager'", color="gray", font_size="0.9em"),
+                                    align_items="start",
+                                    padding="1em",
+                                    background="#f8f9fa",
+                                    border_radius="8px",
+                                    width="100%",
+                                ),
+                                rx.divider(width="100%"),
+                                # Search input
+                                rx.vstack(
+                                    rx.input(
+                                        placeholder=I18nState.txt_what_looking_for,
+                                        value=SmartMatchState.user_input,
+                                        on_change=SmartMatchState.set_user_input,
+                                        width="100%",
+                                        size="3",
+                                    ),
+                                    rx.button(
+                                        I18nState.txt_search_services,
+                                        on_click=SmartMatchState.start_search,
+                                        color_scheme="blue",
+                                        width="100%",
+                                        size="3",
+                                        loading=SmartMatchState.is_loading,
+                                    ),
+                                    spacing="3",
+                                    width="100%",
+                                ),
+                                spacing="4",
+                                padding="2em",
+                                width="100%",
+                                align="center",
+                            ),
+                        ),
+                        # Stage: Gathering more info
+                        rx.cond(
+                            SmartMatchState.is_gathering_stage,
+                            rx.vstack(
+                                rx.heading(f"💬 {I18nState.txt_refine_search}", size="5"),
+                                # Conversation history
+                                rx.vstack(
+                                    rx.foreach(
+                                        SmartMatchState.conversation,
+                                        lambda msg: rx.box(
+                                            rx.text(
+                                                msg["content"],
+                                                color=rx.cond(msg["role"] == "user", "white", "black"),
+                                            ),
+                                            background=rx.cond(msg["role"] == "user", "#4F7DF3", "#f0f0f0"),
+                                            padding="0.75em 1em",
+                                            border_radius="15px",
+                                            max_width="80%",
+                                            align_self=rx.cond(msg["role"] == "user", "flex-end", "flex-start"),
+                                        ),
+                                    ),
+                                    width="100%",
+                                    spacing="2",
+                                    padding="1em",
+                                ),
+                                # Follow-up input
+                                rx.hstack(
+                                    rx.input(
+                                        placeholder="Your answer...",
+                                        value=SmartMatchState.user_input,
+                                        on_change=SmartMatchState.set_user_input,
+                                        width="100%",
+                                        size="3",
+                                    ),
+                                    rx.button(
+                                        I18nState.txt_continue,
+                                        on_click=SmartMatchState.continue_conversation,
+                                        color_scheme="blue",
+                                        loading=SmartMatchState.is_loading,
+                                    ),
+                                    width="100%",
+                                    spacing="2",
+                                ),
+                                rx.button(
+                                    I18nState.txt_skip_results,
+                                    on_click=SmartMatchState.skip_to_results,
+                                    variant="ghost",
+                                    width="100%",
+                                ),
+                                spacing="4",
+                                padding="2em",
+                                width="100%",
+                            ),
+                        ),
+                        # Stage: Results
+                        rx.cond(
+                            SmartMatchState.is_results_stage,
+                            rx.vstack(
+                                rx.heading(f"🎯 {I18nState.txt_recommendations}", size="5"),
+                                # AI message (if any)
+                                rx.cond(
+                                    SmartMatchState.conversation.length() > 0,
+                                    rx.box(
+                                        rx.foreach(
+                                            SmartMatchState.conversation,
+                                            lambda msg: rx.cond(
+                                                msg["role"] == "assistant",
+                                                rx.box(
+                                                    rx.hstack(
+                                                        rx.text("🤖", font_size="1.2em"),
+                                                        rx.text(msg["content"], color="gray"),
+                                                        spacing="2",
+                                                    ),
+                                                    padding="1em",
+                                                    background="#e8f4fd",
+                                                    border_radius="8px",
+                                                    width="100%",
+                                                    margin_bottom="1em",
+                                                ),
+                                                rx.fragment(),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                                # Results list
+                                rx.cond(
+                                    SmartMatchState.has_results,
+                                    rx.vstack(
+                                        rx.foreach(
+                                            SmartMatchState.results,
+                                            lambda service, idx: smart_match_result_card(service, idx),
+                                        ),
+                                        width="100%",
+                                        spacing="3",
+                                    ),
+                                    rx.center(
+                                        rx.vstack(
+                                            rx.text("😕", font_size="3em"),
+                                            rx.text(I18nState.txt_no_matches, color="gray"),
+                                            spacing="2",
+                                            align="center",
+                                        ),
+                                        padding="2em",
+                                    ),
+                                ),
+                                # Action buttons
+                                rx.divider(width="100%"),
+                                rx.hstack(
+                                    rx.button(
+                                        f"🔄 {I18nState.txt_start_over}",
+                                        on_click=SmartMatchState.start_over,
+                                        variant="outline",
+                                    ),
+                                    rx.link(
+                                        rx.button(
+                                            f"🔍 {I18nState.txt_browse}",
+                                            variant="outline",
+                                        ),
+                                        href="/browse",
+                                    ),
+                                    spacing="3",
+                                    justify="center",
+                                    width="100%",
+                                ),
+                                spacing="4",
+                                padding="2em",
+                                width="100%",
+                            ),
+                        ),
+                        width="100%",
+                        max_width="600px",
+                        background="white",
+                        border_radius="10px",
+                        box_shadow="0 2px 10px rgba(0,0,0,0.1)",
+                        margin="1em",
+                    ),
+                    padding="1em",
+                ),
+            ),
+        ),
+        footer(),
+        min_height="100vh",
+        display="flex",
+        flex_direction="column",
+    )
+
+
 # ============== APP CONFIG ==============
 
 # Custom styles
@@ -1304,4 +1635,10 @@ app.add_page(
     route="/messages",
     title="Messages - Bilimano",
     on_load=MessagesState.load_chats,
+)
+app.add_page(
+    smart_match_page,
+    route="/smart-match",
+    title="Smart Match - Bilimano",
+    on_load=SmartMatchState.load_services,
 )

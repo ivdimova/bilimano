@@ -375,6 +375,71 @@ class I18nState(rx.State):
     def txt_new_messages(self) -> str:
         return UI_TRANSLATIONS.get(self.current_language, {}).get("new_messages", "new")
 
+    # Smart Match page translations
+    @rx.var
+    def txt_smart_match(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("smart_match", "Smart Match")
+
+    @rx.var
+    def txt_ai_assistant(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("ai_assistant", "AI Assistant")
+
+    @rx.var
+    def txt_what_looking_for(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("what_need", "What are you looking for?")
+
+    @rx.var
+    def txt_search_services(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("search_services", "Search Services")
+
+    @rx.var
+    def txt_ai_active(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("ai_active", "AI Assistant is active")
+
+    @rx.var
+    def txt_ai_disabled(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("ai_disabled", "AI is running in basic mode")
+
+    @rx.var
+    def txt_welcome_smart_match(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("welcome_smart_match", "Welcome to Smart Match")
+
+    @rx.var
+    def txt_refine_search(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("refine_search", "Let's refine your search")
+
+    @rx.var
+    def txt_continue(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("continue", "Continue")
+
+    @rx.var
+    def txt_skip_results(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("skip_results", "Skip to Results")
+
+    @rx.var
+    def txt_recommendations(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("recommendations", "Recommendations")
+
+    @rx.var
+    def txt_match(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("match", "Match")
+
+    @rx.var
+    def txt_why_match(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("why_match", "Why this match?")
+
+    @rx.var
+    def txt_start_over(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("start_over", "Start Over")
+
+    @rx.var
+    def txt_no_matches(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("no_matches_found", "No matches found")
+
+    @rx.var
+    def txt_contact(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("contact", "Contact")
+
 
 def t(key: str, lang: str = "en") -> str:
     """
