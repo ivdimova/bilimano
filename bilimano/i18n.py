@@ -440,6 +440,45 @@ class I18nState(rx.State):
     def txt_contact(self) -> str:
         return UI_TRANSLATIONS.get(self.current_language, {}).get("contact", "Contact")
 
+    # New design translations
+    @rx.var
+    def txt_search_any_language(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get(
+            "search_any_language", "Search in any language, we'll understand"
+        )
+
+    @rx.var
+    def txt_try_smart_match(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("try_smart_match", "Try Smart Match AI")
+
+    @rx.var
+    def txt_popular_categories(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("popular_categories", "Popular Categories")
+
+    @rx.var
+    def txt_home(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("home", "Home")
+
+    @rx.var
+    def txt_search(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("search", "Search")
+
+    @rx.var
+    def txt_per_hour(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("per_hour", "/hr")
+
+    @rx.var
+    def txt_away(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("away", "away")
+
+    @rx.var
+    def txt_by(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("by", "by")
+
+    @rx.var
+    def txt_handyman(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("handyman", "Handyman")
+
 
 def t(key: str, lang: str = "en") -> str:
     """

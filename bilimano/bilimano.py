@@ -8,91 +8,131 @@ from .state import (
     AuthState, ServiceState, AddServiceState, ProfileState,
     ServiceDetailState, MessagesState, SmartMatchState, CATEGORIES
 )
-from .components import navbar, service_card, hero_section, auth_form, footer
+from .components import (
+    navbar, service_card, hero_section, auth_form, footer,
+    bottom_nav, hero_card, categories_section, service_card_new,
+    COLORS
+)
 from .i18n import I18nState
 
 
 # ============== PAGES ==============
 
 def index() -> rx.Component:
-    """Home page"""
+    """Home page - New mobile-first design"""
     return rx.box(
         navbar(),
-        hero_section(),
-        # Featured services section
+        # Main content
         rx.box(
-            rx.vstack(
-                rx.heading(I18nState.txt_featured_services, size="6", margin_bottom="1em"),
-                # Service grid
-                rx.grid(
-                    rx.foreach(
-                        ServiceState.filtered_services,
-                        service_card,
+            # Hero section (different for mobile/desktop)
+            hero_section(),
+            # Categories section (mobile)
+            rx.box(
+                categories_section(),
+                display=["block", "block", "none"],
+            ),
+            # Featured services section
+            rx.box(
+                rx.vstack(
+                    rx.hstack(
+                        rx.heading(I18nState.txt_featured_services, size="5"),
+                        rx.spacer(),
+                        rx.link(
+                            rx.text(I18nState.txt_view_all, color=COLORS["primary"], font_size="0.9em"),
+                            href="/browse",
+                        ),
+                        width="100%",
+                        padding="0 1em",
+                        align="center",
                     ),
-                    columns="3",
-                    spacing="4",
+                    # Service list (mobile) / grid (desktop)
+                    rx.cond(
+                        ServiceState.is_loading,
+                        rx.center(rx.spinner(size="3"), padding="2em"),
+                        rx.box(
+                            # Mobile: vertical list
+                            rx.vstack(
+                                rx.foreach(
+                                    ServiceState.filtered_services,
+                                    service_card_new,
+                                ),
+                                spacing="3",
+                                padding="0 1em",
+                                width="100%",
+                                display=["flex", "flex", "none"],
+                            ),
+                            # Desktop: grid
+                            rx.grid(
+                                rx.foreach(
+                                    ServiceState.filtered_services,
+                                    service_card,
+                                ),
+                                columns="3",
+                                spacing="4",
+                                width="100%",
+                                padding="0 2em",
+                                display=["none", "none", "grid"],
+                            ),
+                        ),
+                    ),
+                    spacing="3",
                     width="100%",
                 ),
-                rx.cond(
-                    ServiceState.is_loading,
-                    rx.spinner(size="3"),
-                ),
-                rx.link(
-                    rx.button(I18nState.txt_view_all, size="3", variant="outline"),
-                    href="/browse",
-                    margin_top="2em",
-                ),
-                padding=["1em", "2em", "4em"],
-                align="center",
-                width="100%",
+                padding="1em 0",
             ),
-        ),
-        # How it works section
-        rx.box(
-            rx.vstack(
-                rx.heading(I18nState.txt_how_it_works, size="6", margin_bottom="1em"),
-                rx.grid(
-                    rx.card(
-                        rx.vstack(
-                            rx.text("🔍", font_size="2em"),
-                            rx.heading(I18nState.txt_step1_title, size="4"),
-                            rx.text(I18nState.txt_step1_desc, color="gray", text_align="center"),
-                            align="center",
-                            padding="4",
+            # How it works section (desktop only)
+            rx.box(
+                rx.vstack(
+                    rx.heading(I18nState.txt_how_it_works, size="6", margin_bottom="1em"),
+                    rx.grid(
+                        rx.card(
+                            rx.vstack(
+                                rx.text("🔍", font_size="2em"),
+                                rx.heading(I18nState.txt_step1_title, size="4"),
+                                rx.text(I18nState.txt_step1_desc, color="gray", text_align="center"),
+                                align="center",
+                                padding="4",
+                            ),
                         ),
-                    ),
-                    rx.card(
-                        rx.vstack(
-                            rx.text("💬", font_size="2em"),
-                            rx.heading(I18nState.txt_step2_title, size="4"),
-                            rx.text(I18nState.txt_step2_desc, color="gray", text_align="center"),
-                            align="center",
-                            padding="4",
+                        rx.card(
+                            rx.vstack(
+                                rx.text("💬", font_size="2em"),
+                                rx.heading(I18nState.txt_step2_title, size="4"),
+                                rx.text(I18nState.txt_step2_desc, color="gray", text_align="center"),
+                                align="center",
+                                padding="4",
+                            ),
                         ),
-                    ),
-                    rx.card(
-                        rx.vstack(
-                            rx.text("✅", font_size="2em"),
-                            rx.heading(I18nState.txt_step3_title, size="4"),
-                            rx.text(I18nState.txt_step3_desc, color="gray", text_align="center"),
-                            align="center",
-                            padding="4",
+                        rx.card(
+                            rx.vstack(
+                                rx.text("✅", font_size="2em"),
+                                rx.heading(I18nState.txt_step3_title, size="4"),
+                                rx.text(I18nState.txt_step3_desc, color="gray", text_align="center"),
+                                align="center",
+                                padding="4",
+                            ),
                         ),
+                        columns="3",
+                        spacing="4",
+                        width="100%",
                     ),
-                    columns="3",
-                    spacing="4",
+                    padding="4em 2em",
+                    align="center",
                     width="100%",
+                    background="#f8f9fa",
                 ),
-                padding=["1em", "2em", "4em"],
-                align="center",
-                width="100%",
-                background="#f8f9fa",
+                display=["none", "none", "block"],
             ),
+            # Padding for bottom nav on mobile
+            padding_bottom=["80px", "80px", "0"],
         ),
         footer(),
+        # Bottom navigation (mobile only)
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
         on_mount=ServiceState.load_services,
     )
 
@@ -104,12 +144,15 @@ def login_page() -> rx.Component:
         rx.center(
             auth_form(),
             padding="4em 1em",
+            padding_bottom=["100px", "100px", "4em"],
             min_height="80vh",
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
     )
 
 
@@ -117,7 +160,7 @@ def browse_page() -> rx.Component:
     """Browse services page"""
     return rx.box(
         navbar(),
-        # Header
+        # Header (desktop only)
         rx.box(
             rx.vstack(
                 rx.heading(I18nState.txt_browse_services, size="7", color="white"),
@@ -125,24 +168,39 @@ def browse_page() -> rx.Component:
                 padding="3em 1em",
                 align="center",
             ),
-            background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
             width="100%",
+            display=["none", "none", "flex"],
         ),
         # Filters
         rx.box(
-            rx.hstack(
-                # Search
-                rx.input(
-                    placeholder=I18nState.txt_search_placeholder,
-                    value=ServiceState.search_query,
-                    on_change=ServiceState.set_search_query,
-                    width=["100%", "100%", "300px"],
-                    size="3",
+            rx.vstack(
+                # Search bar
+                rx.box(
+                    rx.hstack(
+                        rx.icon("search", size=18, color=COLORS["gray"]),
+                        rx.input(
+                            placeholder=I18nState.txt_search_placeholder,
+                            value=ServiceState.search_query,
+                            on_change=ServiceState.set_search_query,
+                            width="100%",
+                            size="3",
+                            variant="soft",
+                            style={"border": "none", "background": "transparent"},
+                        ),
+                        padding="0.25em 1em",
+                        align="center",
+                    ),
+                    background="white",
+                    border_radius="12px",
+                    border="1px solid #E5E7EB",
+                    width="100%",
                 ),
-                # Category filter with translated labels
+                # Category filter
                 rx.select.root(
                     rx.select.trigger(
-                        width=["100%", "auto", "auto"],
+                        width="100%",
+                        style={"border_radius": "12px"},
                     ),
                     rx.select.content(
                         rx.foreach(
@@ -157,26 +215,36 @@ def browse_page() -> rx.Component:
                     on_change=ServiceState.set_selected_category,
                     size="3",
                 ),
-                spacing="4",
+                spacing="3",
                 width="100%",
                 padding="1em",
-                flex_wrap="wrap",
             ),
-            background="#f8f9fa",
+            background="#FAFAFA",
             width="100%",
         ),
-        # Services grid
+        # Services list/grid
         rx.box(
             rx.cond(
                 ServiceState.is_loading,
                 rx.center(rx.spinner(size="3"), padding="4em"),
                 rx.cond(
                     ServiceState.filtered_services.length() > 0,
-                    rx.grid(
-                        rx.foreach(ServiceState.filtered_services, service_card),
-                        columns="3",
-                        spacing="4",
-                        width="100%",
+                    rx.box(
+                        # Mobile: vertical list
+                        rx.vstack(
+                            rx.foreach(ServiceState.filtered_services, service_card_new),
+                            spacing="3",
+                            width="100%",
+                            display=["flex", "flex", "none"],
+                        ),
+                        # Desktop: grid
+                        rx.grid(
+                            rx.foreach(ServiceState.filtered_services, service_card),
+                            columns="3",
+                            spacing="4",
+                            width="100%",
+                            display=["none", "none", "grid"],
+                        ),
                     ),
                     rx.center(
                         rx.vstack(
@@ -188,12 +256,15 @@ def browse_page() -> rx.Component:
                     ),
                 ),
             ),
-            padding=["1em", "2em", "4em"],
+            padding=["1em", "1em", "4em"],
+            padding_bottom=["100px", "100px", "4em"],
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
         on_mount=ServiceState.load_services,
     )
 
@@ -489,9 +560,11 @@ def profile_page() -> rx.Component:
             ),
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
         on_mount=ProfileState.load_profile,
     )
 
@@ -668,9 +741,11 @@ def add_service_page() -> rx.Component:
             width="100%",
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
     )
 
 
@@ -879,9 +954,11 @@ def service_detail_page() -> rx.Component:
             ),
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
     )
 
 
@@ -1270,9 +1347,11 @@ def messages_page() -> rx.Component:
             ),
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
     )
 
 
@@ -1601,9 +1680,11 @@ def smart_match_page() -> rx.Component:
             ),
         ),
         footer(),
+        bottom_nav(),
         min_height="100vh",
         display="flex",
         flex_direction="column",
+        background="#FAFAFA",
     )
 
 
