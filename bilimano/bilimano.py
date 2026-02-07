@@ -146,120 +146,169 @@ def login_page() -> rx.Component:
 
 def browse_page() -> rx.Component:
     """Browse services page"""
-    return rx.box(
-        navbar(),
-        # Main content with desktop offset
-        rx.box(
-            # Header
-            rx.box(
+
+    # Browse hero section
+    def browse_hero() -> rx.Component:
+        return rx.box(
+            rx.hstack(
                 rx.vstack(
-                    rx.heading(I18nState.txt_browse_services, size="7", color="white"),
-                    rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
-                    padding="3em 1em",
+                    rx.heading(
+                        rx.fragment("🔍 ", I18nState.txt_browse_services),
+                        size="6",
+                        color="white",
+                    ),
+                    rx.text(
+                        I18nState.txt_find_provider,
+                        color="rgba(255,255,255,0.9)",
+                        font_size="0.95em",
+                    ),
+                    align_items="start",
+                    spacing="3",
+                ),
+                rx.spacer(),
+                rx.box(
+                    rx.text("🛒", font_size="3em"),
+                    display=["none", "none", "block"],
+                ),
+                width="100%",
+                align="center",
+            ),
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+            padding="2em",
+            border_radius="15px",
+            margin_bottom="1.5em",
+            width="100%",
+        )
+
+    # Filters component
+    def browse_filters() -> rx.Component:
+        return rx.vstack(
+            # Search bar
+            rx.box(
+                rx.hstack(
+                    rx.icon("search", size=18, color=COLORS["gray"]),
+                    rx.input(
+                        placeholder=I18nState.txt_search_placeholder,
+                        value=ServiceState.search_query,
+                        on_change=ServiceState.set_search_query,
+                        width="100%",
+                        size="3",
+                        variant="soft",
+                        style={"border": "none", "background": "transparent"},
+                    ),
+                    padding="0.25em 1em",
                     align="center",
                 ),
-                background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                background="white",
+                border_radius="12px",
+                border="1px solid #E5E7EB",
                 width="100%",
             ),
-            # Filters
-            rx.box(
-            rx.vstack(
-                # Search bar
-                rx.box(
-                    rx.hstack(
-                        rx.icon("search", size=18, color=COLORS["gray"]),
-                        rx.input(
-                            placeholder=I18nState.txt_search_placeholder,
-                            value=ServiceState.search_query,
-                            on_change=ServiceState.set_search_query,
-                            width="100%",
-                            size="3",
-                            variant="soft",
-                            style={"border": "none", "background": "transparent"},
+            # Category filter
+            rx.select.root(
+                rx.select.trigger(
+                    width="100%",
+                    style={"border_radius": "12px"},
+                ),
+                rx.select.content(
+                    rx.foreach(
+                        ServiceState.translated_categories,
+                        lambda cat: rx.select.item(
+                            cat["label"],
+                            value=cat["value"],
                         ),
-                        padding="0.25em 1em",
-                        align="center",
                     ),
-                    background="white",
-                    border_radius="12px",
-                    border="1px solid #E5E7EB",
+                ),
+                value=ServiceState.selected_category,
+                on_change=ServiceState.set_selected_category,
+                size="3",
+            ),
+            spacing="3",
+            width="100%",
+            margin_bottom="1em",
+        )
+
+    # Services list component
+    def services_list() -> rx.Component:
+        return rx.cond(
+            ServiceState.is_loading,
+            rx.center(rx.spinner(size="3"), padding="4em"),
+            rx.cond(
+                ServiceState.filtered_services.length() > 0,
+                rx.box(
+                    # Mobile: vertical list
+                    rx.vstack(
+                        rx.foreach(ServiceState.filtered_services, service_card_new),
+                        spacing="3",
+                        width="100%",
+                        display=["flex", "flex", "none"],
+                    ),
+                    # Desktop: grid
+                    rx.grid(
+                        rx.foreach(ServiceState.filtered_services, service_card),
+                        columns="3",
+                        spacing="4",
+                        width="100%",
+                        display=["none", "none", "grid"],
+                    ),
                     width="100%",
                 ),
-                # Category filter
-                rx.select.root(
-                    rx.select.trigger(
-                        width="100%",
-                        style={"border_radius": "12px"},
+                rx.center(
+                    rx.vstack(
+                        rx.text("😕", font_size="3em"),
+                        rx.text(I18nState.txt_no_services, color="gray"),
+                        align="center",
                     ),
-                    rx.select.content(
-                        rx.foreach(
-                            ServiceState.translated_categories,
-                            lambda cat: rx.select.item(
-                                cat["label"],
-                                value=cat["value"],
-                            ),
-                        ),
-                    ),
-                    value=ServiceState.selected_category,
-                    on_change=ServiceState.set_selected_category,
-                    size="3",
+                    padding="4em",
                 ),
-                spacing="3",
-                width="100%",
-                padding="1em",
             ),
-            background="#FAFAFA",
-            width="100%",
-        ),
-        # Services list/grid
+        )
+
+    return desktop_layout(
         rx.box(
-            rx.cond(
-                ServiceState.is_loading,
-                rx.center(rx.spinner(size="3"), padding="4em"),
-                rx.cond(
-                    ServiceState.filtered_services.length() > 0,
+            # Desktop content
+            rx.box(
+                browse_hero(),
+                browse_filters(),
+                services_list(),
+                padding=["1em", "1em", "4em"],
+                display=["none", "none", "block"],
+                width="100%",
+            ),
+            # Mobile content
+            rx.box(
+                rx.vstack(
+                    # Mobile hero
                     rx.box(
-                        # Mobile: vertical list
                         rx.vstack(
-                            rx.foreach(ServiceState.filtered_services, service_card_new),
-                            spacing="3",
-                            width="100%",
-                            display=["flex", "flex", "none"],
+                            rx.heading(
+                                rx.fragment("🔍 ", I18nState.txt_browse_services),
+                                size="5",
+                                color="white",
+                            ),
+                            rx.text(
+                                I18nState.txt_find_provider,
+                                color="rgba(255,255,255,0.9)",
+                                font_size="0.9em",
+                            ),
+                            align="center",
+                            spacing="2",
                         ),
-                        # Desktop: grid
-                        rx.grid(
-                            rx.foreach(ServiceState.filtered_services, service_card),
-                            columns="3",
-                            spacing="4",
-                            width="100%",
-                            display=["none", "none", "grid"],
-                        ),
+                        background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                        padding="1.5em",
+                        border_radius="12px",
                         width="100%",
                     ),
-                    rx.center(
-                        rx.vstack(
-                            rx.text("😕", font_size="3em"),
-                            rx.text(I18nState.txt_no_services, color="gray"),
-                            align="center",
-                        ),
-                        padding="4em",
-                    ),
+                    browse_filters(),
+                    services_list(),
+                    spacing="3",
+                    width="100%",
                 ),
+                padding="1em",
+                display=["block", "block", "none"],
+                width="100%",
             ),
-            padding=["1em", "1em", "4em"],
-            padding_bottom=["100px", "100px", "4em"],
-            width="100%",
         ),
-        # Desktop offset for sidebar and header
-        margin_left=["0", "0", "250px"],
-        padding_top=["0", "0", "60px"],
-        ),
-        footer(),
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
         on_mount=ServiceState.load_services,
     )
 
@@ -891,202 +940,253 @@ def add_service_page() -> rx.Component:
 
 def edit_service_page() -> rx.Component:
     """Edit Service page - modify existing service listings"""
-    return rx.box(
-        navbar(),
-        # Main content with desktop offset
-        rx.box(
-            # Header
-            rx.box(
+
+    # Edit service hero section
+    def edit_service_hero() -> rx.Component:
+        return rx.box(
+            rx.hstack(
                 rx.vstack(
-                    rx.heading(I18nState.txt_edit_service, size="7", color="white"),
-                    rx.text(I18nState.txt_update_listing, color="rgba(255,255,255,0.9)"),
-                    padding="3em 1em",
-                    align="center",
+                    rx.heading(
+                        rx.fragment("✏️ ", I18nState.txt_edit_service),
+                        size="6",
+                        color="white",
+                    ),
+                    rx.text(
+                        I18nState.txt_update_listing,
+                        color="rgba(255,255,255,0.9)",
+                        font_size="0.95em",
+                    ),
+                    align_items="start",
+                    spacing="3",
                 ),
-                background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                rx.spacer(),
+                rx.box(
+                    rx.text("🛠️", font_size="3em"),
+                    display=["none", "none", "block"],
+                ),
                 width="100%",
+                align="center",
             ),
-            # Form container
-            rx.center(
-                rx.cond(
-                    EditServiceState.is_authenticated,
-                    # Authenticated - show form
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+            padding="2em",
+            border_radius="15px",
+            margin_bottom="1.5em",
+            width="100%",
+        )
+
+    # Edit service form component
+    def edit_service_form() -> rx.Component:
+        return rx.cond(
+            EditServiceState.is_loading,
+            rx.center(rx.spinner(size="3"), padding="4em"),
+            rx.card(
+                rx.vstack(
+                    rx.heading(I18nState.txt_service_details, size="5"),
+                    # Error message
                     rx.cond(
-                        EditServiceState.is_loading,
-                        rx.center(rx.spinner(size="3"), padding="4em"),
-                        rx.card(
-                            rx.vstack(
-                                rx.heading(I18nState.txt_service_details, size="5"),
-                                # Error message
-                                rx.cond(
-                                    EditServiceState.error_message != "",
-                                    rx.callout(
-                                        EditServiceState.error_message,
-                                        icon="triangle_alert",
-                                        color="red",
-                                        width="100%",
-                                    ),
-                                ),
-                                # Success message
-                                rx.cond(
-                                    EditServiceState.success_message != "",
-                                    rx.callout(
-                                        EditServiceState.success_message,
-                                        icon="check",
-                                        color="green",
-                                        width="100%",
-                                    ),
-                                ),
-                                # Title
-                                rx.vstack(
-                                    rx.text(I18nState.txt_service_title + " *", font_weight="bold", font_size="0.9em"),
-                                    rx.input(
-                                        value=EditServiceState.title,
-                                        on_change=EditServiceState.set_title,
-                                        width="100%",
-                                        size="3",
-                                    ),
-                                    align_items="start",
-                                    width="100%",
-                                ),
-                                # Category
-                                rx.vstack(
-                                    rx.text(I18nState.txt_category + " *", font_weight="bold", font_size="0.9em"),
-                                    rx.select(
-                                        CATEGORIES,
-                                        value=EditServiceState.category,
-                                        on_change=EditServiceState.set_category,
-                                        width="100%",
-                                        size="3",
-                                    ),
-                                    align_items="start",
-                                    width="100%",
-                                ),
-                                # Description
-                                rx.vstack(
-                                    rx.text(I18nState.txt_description + " *", font_weight="bold", font_size="0.9em"),
-                                    rx.text_area(
-                                        value=EditServiceState.description,
-                                        on_change=EditServiceState.set_description,
-                                        width="100%",
-                                        min_height="120px",
-                                    ),
-                                    align_items="start",
-                                    width="100%",
-                                ),
-                                # Location
-                                rx.vstack(
-                                    rx.text(I18nState.txt_location + " *", font_weight="bold", font_size="0.9em"),
-                                    rx.input(
-                                        value=EditServiceState.location,
-                                        on_change=EditServiceState.set_location,
-                                        width="100%",
-                                        size="3",
-                                    ),
-                                    align_items="start",
-                                    width="100%",
-                                ),
-                                # Price and Contact in row
-                                rx.hstack(
-                                    rx.vstack(
-                                        rx.text(I18nState.txt_price + " ($)", font_weight="bold", font_size="0.9em"),
-                                        rx.input(
-                                            value=EditServiceState.price,
-                                            on_change=EditServiceState.set_price,
-                                            width="100%",
-                                            size="3",
-                                            type="number",
-                                        ),
-                                        align_items="start",
-                                        width="100%",
-                                    ),
-                                    rx.vstack(
-                                        rx.text(I18nState.txt_contact_info, font_weight="bold", font_size="0.9em"),
-                                        rx.input(
-                                            value=EditServiceState.contact_info,
-                                            on_change=EditServiceState.set_contact_info,
-                                            width="100%",
-                                            size="3",
-                                        ),
-                                        align_items="start",
-                                        width="100%",
-                                    ),
-                                    spacing="4",
-                                    width="100%",
-                                ),
-                                rx.divider(width="100%"),
-                                # Action buttons
-                                rx.hstack(
-                                    rx.button(
-                                        I18nState.txt_save_changes,
-                                        on_click=EditServiceState.save_service,
-                                        width="100%",
-                                        size="3",
-                                        color_scheme="blue",
-                                        loading=EditServiceState.is_submitting,
-                                    ),
-                                    rx.button(
-                                        I18nState.txt_delete,
-                                        on_click=EditServiceState.delete_service,
-                                        size="3",
-                                        color_scheme="red",
-                                        variant="outline",
-                                    ),
-                                    spacing="3",
-                                    width="100%",
-                                ),
-                                rx.link(
-                                    rx.text(I18nState.txt_cancel, color="gray"),
-                                    href="/profile",
-                                ),
-                                spacing="4",
-                                width="100%",
-                                padding="6",
-                            ),
+                        EditServiceState.error_message != "",
+                        rx.callout(
+                            EditServiceState.error_message,
+                            icon="triangle_alert",
+                            color="red",
                             width="100%",
-                            max_width="600px",
                         ),
                     ),
-                    # Not authenticated - prompt to login
-                    rx.card(
-                        rx.vstack(
-                            rx.text("🔒", font_size="3em"),
-                            rx.heading(I18nState.txt_sign_in_required, size="5"),
-                            rx.text(
-                                I18nState.txt_sign_in_to_view,
-                                color="gray",
-                                text_align="center",
-                            ),
-                            rx.link(
-                                rx.button(
-                                    I18nState.txt_sign_in,
-                                    color_scheme="blue",
-                                    size="3",
-                                ),
-                                href="/login",
-                            ),
-                            spacing="4",
-                            align="center",
-                            padding="6",
+                    # Success message
+                    rx.cond(
+                        EditServiceState.success_message != "",
+                        rx.callout(
+                            EditServiceState.success_message,
+                            icon="check",
+                            color="green",
+                            width="100%",
                         ),
+                    ),
+                    # Title
+                    rx.vstack(
+                        rx.text(I18nState.txt_service_title + " *", font_weight="bold", font_size="0.9em"),
+                        rx.input(
+                            value=EditServiceState.title,
+                            on_change=EditServiceState.set_title,
+                            width="100%",
+                            size="3",
+                        ),
+                        align_items="start",
                         width="100%",
-                        max_width="400px",
                     ),
+                    # Category
+                    rx.vstack(
+                        rx.text(I18nState.txt_category + " *", font_weight="bold", font_size="0.9em"),
+                        rx.select(
+                            CATEGORIES,
+                            value=EditServiceState.category,
+                            on_change=EditServiceState.set_category,
+                            width="100%",
+                            size="3",
+                        ),
+                        align_items="start",
+                        width="100%",
+                    ),
+                    # Description
+                    rx.vstack(
+                        rx.text(I18nState.txt_description + " *", font_weight="bold", font_size="0.9em"),
+                        rx.text_area(
+                            value=EditServiceState.description,
+                            on_change=EditServiceState.set_description,
+                            width="100%",
+                            min_height="120px",
+                        ),
+                        align_items="start",
+                        width="100%",
+                    ),
+                    # Location
+                    rx.vstack(
+                        rx.text(I18nState.txt_location + " *", font_weight="bold", font_size="0.9em"),
+                        rx.input(
+                            value=EditServiceState.location,
+                            on_change=EditServiceState.set_location,
+                            width="100%",
+                            size="3",
+                        ),
+                        align_items="start",
+                        width="100%",
+                    ),
+                    # Price and Contact in row
+                    rx.hstack(
+                        rx.vstack(
+                            rx.text(I18nState.txt_price + " ($)", font_weight="bold", font_size="0.9em"),
+                            rx.input(
+                                value=EditServiceState.price,
+                                on_change=EditServiceState.set_price,
+                                width="100%",
+                                size="3",
+                                type="number",
+                            ),
+                            align_items="start",
+                            width="100%",
+                        ),
+                        rx.vstack(
+                            rx.text(I18nState.txt_contact_info, font_weight="bold", font_size="0.9em"),
+                            rx.input(
+                                value=EditServiceState.contact_info,
+                                on_change=EditServiceState.set_contact_info,
+                                width="100%",
+                                size="3",
+                            ),
+                            align_items="start",
+                            width="100%",
+                        ),
+                        spacing="4",
+                        width="100%",
+                    ),
+                    rx.divider(width="100%"),
+                    # Action buttons
+                    rx.hstack(
+                        rx.button(
+                            I18nState.txt_save_changes,
+                            on_click=EditServiceState.save_service,
+                            width="100%",
+                            size="3",
+                            color_scheme="blue",
+                            loading=EditServiceState.is_submitting,
+                        ),
+                        rx.button(
+                            I18nState.txt_delete,
+                            on_click=EditServiceState.delete_service,
+                            size="3",
+                            color_scheme="red",
+                            variant="outline",
+                        ),
+                        spacing="3",
+                        width="100%",
+                    ),
+                    rx.link(
+                        rx.text(I18nState.txt_cancel, color="gray"),
+                        href="/profile",
+                    ),
+                    spacing="4",
+                    width="100%",
+                    padding="6",
                 ),
-                padding="2em 1em",
                 width="100%",
             ),
-            # Desktop offset for sidebar and header
-            margin_left=["0", "0", "250px"],
-            padding_top=["0", "0", "60px"],
-            padding_bottom=["80px", "80px", "0"],
+        )
+
+    return desktop_layout(
+        # Auth check - not authenticated
+        rx.cond(
+            ~EditServiceState.is_authenticated,
+            rx.center(
+                rx.card(
+                    rx.vstack(
+                        rx.text("🔒", font_size="3em"),
+                        rx.heading(I18nState.txt_sign_in_required, size="5"),
+                        rx.text(
+                            I18nState.txt_sign_in_to_view,
+                            color="gray",
+                            text_align="center",
+                        ),
+                        rx.link(
+                            rx.button(
+                                I18nState.txt_sign_in,
+                                color_scheme="blue",
+                                size="3",
+                            ),
+                            href="/login",
+                        ),
+                        spacing="4",
+                        align="center",
+                        padding="6",
+                    ),
+                ),
+                padding="4em",
+                min_height="60vh",
+            ),
+            # Authenticated - show form
+            rx.box(
+                # Desktop content
+                rx.box(
+                    edit_service_hero(),
+                    edit_service_form(),
+                    padding=["1em", "1em", "4em"],
+                    display=["none", "none", "block"],
+                    width="100%",
+                ),
+                # Mobile content
+                rx.box(
+                    rx.vstack(
+                        # Mobile hero
+                        rx.box(
+                            rx.vstack(
+                                rx.heading(
+                                    rx.fragment("✏️ ", I18nState.txt_edit_service),
+                                    size="5",
+                                    color="white",
+                                ),
+                                rx.text(
+                                    I18nState.txt_update_listing,
+                                    color="rgba(255,255,255,0.9)",
+                                    font_size="0.9em",
+                                ),
+                                align="center",
+                                spacing="2",
+                            ),
+                            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                            padding="1.5em",
+                            border_radius="12px",
+                            width="100%",
+                        ),
+                        edit_service_form(),
+                        spacing="3",
+                        width="100%",
+                    ),
+                    padding="1em",
+                    display=["block", "block", "none"],
+                    width="100%",
+                ),
+            ),
         ),
-        footer(),
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
+        on_mount=EditServiceState.load_service,
     )
 
 
