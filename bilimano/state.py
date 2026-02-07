@@ -1188,23 +1188,43 @@ class SmartMatchState(AuthState):
 
         self.all_services = enriched_services
 
+    # Store query for two-step processing (no underscore = synced state var)
+    pending_query: str = ""
+
     def start_search(self):
-        """Process initial search query"""
+        """Step 1: Show user message immediately, then trigger actual search"""
         if not self.user_input.strip():
             return
 
-        self.is_loading = True
-        self.error_message = ""
-
-        # Add user message to conversation
-        self.conversation = self.conversation + [{
-            "role": "user",
-            "content": self.user_input,
-        }]
-
         query = self.user_input
         self.user_input = ""
+        self.pending_query = query
 
+        # Add user message to conversation immediately
+        self.conversation = self.conversation + [
+            {"role": "user", "content": query},
+        ]
+        # Switch to gathering stage to show conversation
+        self.stage = "gathering"
+
+        # Return toast and trigger the search
+        return [
+            rx.toast.info("🔍 Searching with AI...", duration=5000),
+            SmartMatchState.do_actual_search,
+        ]
+
+    def do_actual_search(self):
+        """Step 2: Perform the actual search"""
+        query = self.pending_query
+        self.pending_query = ""
+
+        if not query:
+            return
+
+        self._process_search(query)
+
+    def _process_search(self, query: str):
+        """Internal method to process the search query"""
         # Try AI intent extraction
         if content_moderator and content_moderator.is_enabled():
             try:
@@ -1224,12 +1244,12 @@ class SmartMatchState(AuthState):
                         )
 
                         if questions:
+                            # Add assistant question to conversation
                             self.conversation = self.conversation + [{
                                 "role": "assistant",
                                 "content": questions[0],
                             }]
                             self.stage = "gathering"
-                            self.is_loading = False
                             return
 
                     # Have enough info, go to results
@@ -1251,40 +1271,46 @@ class SmartMatchState(AuthState):
             self._find_matches()
             self.stage = "results"
 
-        self.is_loading = False
+    def do_search(self):
+        """Deprecated - now using yield in start_search"""
+        pass
 
     def continue_conversation(self):
-        """Process follow-up in gathering stage"""
+        """Step 1: Show user message immediately, then process"""
         if not self.user_input.strip():
             return
 
-        self.is_loading = True
-
-        # Add to conversation
-        self.conversation = self.conversation + [{
-            "role": "user",
-            "content": self.user_input,
-        }]
-
         follow_up = self.user_input
         self.user_input = ""
+        self.pending_query = follow_up
 
-        # Update intent with AI
-        if content_moderator and content_moderator.is_enabled():
-            try:
-                full_context = " ".join(
-                    m["content"] for m in self.conversation if m["role"] == "user"
-                )
-                intent = content_moderator.extract_user_intent(full_context, self.current_language)
-                if intent:
-                    self.intent = intent
-            except Exception:
-                pass
+        # Add user message to conversation immediately
+        self.conversation = self.conversation + [
+            {"role": "user", "content": follow_up},
+        ]
+
+        return [
+            rx.toast.info("🔍 Processing...", duration=5000),
+            SmartMatchState.do_continue_search,
+        ]
+
+    def do_continue_search(self):
+        """Step 2: Process the follow-up - just update location, skip re-parsing"""
+        follow_up = self.pending_query
+        self.pending_query = ""
+
+        if not follow_up:
+            return
+
+        # Simply update the location in existing intent (skip AI call)
+        if self.intent:
+            self.intent["location"] = follow_up.strip()
+        else:
+            self.intent = {"query": follow_up, "location": follow_up.strip()}
 
         # Move to results
-        self._find_matches()
+        self._find_matches_fast()
         self.stage = "results"
-        self.is_loading = False
 
     def skip_to_results(self):
         """Skip gathering and go directly to results"""
@@ -1293,6 +1319,9 @@ class SmartMatchState(AuthState):
 
     def _find_matches(self):
         """Find matching services based on intent"""
+        import sys
+        print(f"[FIND_MATCHES] Starting, all_services count={len(self.all_services)}", file=sys.stderr, flush=True)
+        print(f"[FIND_MATCHES] intent={self.intent}", file=sys.stderr, flush=True)
         ranked_services = []
 
         if content_moderator and content_moderator.is_enabled() and self.intent:
@@ -1300,9 +1329,12 @@ class SmartMatchState(AuthState):
                 # Build query from intent
                 structured_query = f"{self.intent.get('service_type', '')} {self.intent.get('location', '')} {self.intent.get('requirements', '')}".strip()
                 query_text = structured_query if structured_query else self.intent.get("query", "")
+                print(f"[FIND_MATCHES] query_text={query_text}", file=sys.stderr, flush=True)
 
                 # Search and rank
                 candidates = content_moderator.search_services(query_text, self.all_services, top_n=10)
+                print(f"[FIND_MATCHES] candidates count={len(candidates)}", file=sys.stderr, flush=True)
+
                 ranked = content_moderator.rank_services(
                     user_requirements=self.intent,
                     services=candidates,
@@ -1310,9 +1342,18 @@ class SmartMatchState(AuthState):
                     user_language=self.current_language,
                     top_n=5
                 )
+                print(f"[FIND_MATCHES] ranked count={len(ranked)}", file=sys.stderr, flush=True)
 
-                # Filter by confidence
-                ranked_services = [s for s in ranked if s.get("match_score", 0) >= 50]
+                # Normalize scores - AI may return 0-1 or 0-100
+                for r in ranked:
+                    score = r.get("match_score", 0)
+                    if isinstance(score, (int, float)) and score <= 1:
+                        r["match_score"] = score * 100  # Convert 0-1 to 0-100
+                    print(f"[FIND_MATCHES]   - {r.get('title')}: score={r.get('match_score')}", file=sys.stderr, flush=True)
+
+                # Filter by confidence - threshold is now in percentage (0-100)
+                ranked_services = [s for s in ranked if s.get("match_score", 0) >= 80]
+                print(f"[FIND_MATCHES] after filter (>=30): count={len(ranked_services)}", file=sys.stderr, flush=True)
 
                 # Generate recommendation message
                 if ranked_services:
@@ -1324,10 +1365,14 @@ class SmartMatchState(AuthState):
                         "content": rec_msg,
                     }]
 
-            except Exception:
+            except Exception as e:
+                print(f"[FIND_MATCHES] Exception: {e}", file=sys.stderr, flush=True)
+                import traceback
+                traceback.print_exc()
                 # Fallback to keyword matching
                 ranked_services = self._keyword_match()
         else:
+            print(f"[FIND_MATCHES] Using keyword fallback", file=sys.stderr, flush=True)
             # Fallback to keyword matching
             ranked_services = self._keyword_match()
 
@@ -1343,6 +1388,77 @@ class SmartMatchState(AuthState):
             enriched.append(service)
 
         self.results = enriched
+
+    def _find_matches_fast(self):
+        """Fast matching using embeddings only - skips expensive AI ranking"""
+        import sys
+        print(f"[FIND_MATCHES_FAST] Starting, services={len(self.all_services)}", file=sys.stderr, flush=True)
+
+        if not self.intent:
+            self.results = []
+            return
+
+        # Build query from intent
+        service_type = self.intent.get('service_type', '')
+        location = self.intent.get('location', '')
+        query_text = f"{service_type} {location}".strip()
+        print(f"[FIND_MATCHES_FAST] query={query_text}", file=sys.stderr, flush=True)
+
+        # Filter by location first (fast, no API)
+        location_lower = location.lower() if location else ""
+        if location_lower:
+            location_filtered = [
+                s for s in self.all_services
+                if location_lower in s.get("location", "").lower()
+            ]
+        else:
+            location_filtered = self.all_services
+
+        print(f"[FIND_MATCHES_FAST] after location filter: {len(location_filtered)}", file=sys.stderr, flush=True)
+
+        # Use embedding search if available, otherwise keyword match
+        if content_moderator and content_moderator.is_enabled() and location_filtered:
+            # search_services now returns services with match_score included
+            candidates = content_moderator.search_services(query_text, location_filtered, top_n=5)
+            for c in candidates:
+                print(f"[FIND_MATCHES_FAST]   - {c.get('title')}: score={c.get('match_score', 0):.1f}", file=sys.stderr, flush=True)
+        else:
+            # Fallback to keyword matching
+            from utils.smart_match import calculate_simple_match_score
+            keywords = query_text.lower().split()
+            candidates = []
+            for service in location_filtered:
+                score = calculate_simple_match_score(service, keywords)
+                if score > 0:
+                    service_copy = service.copy()
+                    service_copy["match_score"] = score
+                    candidates.append(service_copy)
+            candidates = sorted(candidates, key=lambda x: x["match_score"], reverse=True)[:5]
+
+        # Filter by score threshold (80% for high relevance)
+        ranked_services = [s for s in candidates if s.get("match_score", 0) >= 80]
+        print(f"[FIND_MATCHES_FAST] results: {len(ranked_services)}", file=sys.stderr, flush=True)
+
+        # Enrich with provider info
+        enriched = []
+        for service in ranked_services:
+            provider = db.get_user_profile(service.get("user_id"))
+            service["provider_name"] = (
+                provider.get("display_name") or
+                f"{provider.get('first_name', '')} {provider.get('last_name', '')}".strip() or
+                "Unknown"
+            ) if provider else "Unknown"
+            enriched.append(service)
+
+        self.results = enriched
+
+        # Simple result message (no AI call)
+        if enriched:
+            count = len(enriched)
+            self.conversation = self.conversation + [{
+                "role": "assistant",
+                "content": f"✨ Found {count} service{'s' if count > 1 else ''} matching your search!",
+            }]
 
     def _keyword_match(self) -> List[Dict]:
         """Simple keyword-based matching fallback"""
