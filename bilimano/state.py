@@ -5,12 +5,6 @@ Handles authentication and app-wide state
 
 import reflex as rx
 from typing import Optional, List, Dict
-import sys
-import os
-
-# Add parent directory to import existing utils
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-
 from utils.config import get_env
 from utils.auth import FirebaseAuth
 from utils.database import get_database
