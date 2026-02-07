@@ -274,6 +274,10 @@ class I18nState(rx.State):
         return UI_TRANSLATIONS.get(self.current_language, {}).get("search_services", "Search services")
 
     @rx.var
+    def txt_searching(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("searching", "Searching...")
+
+    @rx.var
     def txt_required_fields(self) -> str:
         return UI_TRANSLATIONS.get(self.current_language, {}).get("required_fields_missing", "Required fields")
 
