@@ -227,7 +227,7 @@ class I18nState(rx.State):
 
     @rx.var
     def txt_save_changes(self) -> str:
-        return UI_TRANSLATIONS.get(self.current_language, {}).get("update_profile", "Save Changes")
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("save_changes", "Save Changes")
 
     @rx.var
     def txt_no_services(self) -> str:
@@ -481,6 +481,19 @@ class I18nState(rx.State):
     @rx.var
     def txt_customer(self) -> str:
         return UI_TRANSLATIONS.get(self.current_language, {}).get("customer", "Customer")
+
+    # Edit service translations
+    @rx.var
+    def txt_edit_service(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("edit_service", "Edit Service")
+
+    @rx.var
+    def txt_update_listing(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("update_listing", "Update your listing")
+
+    @rx.var
+    def txt_delete(self) -> str:
+        return UI_TRANSLATIONS.get(self.current_language, {}).get("delete", "Delete")
 
 
 def t(key: str, lang: str = "en") -> str:

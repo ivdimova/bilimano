@@ -220,6 +220,9 @@ UI_TRANSLATIONS = {
         'search_any_language': 'Search in any language',
         'try_smart_match': 'Try Smart Match AI',
         'popular_categories': 'Popular Categories',
+        'edit_service': 'Edit Service',
+        'update_listing': 'Update your listing',
+        'save_changes': 'Save Changes',
     },
     'es': {
         'welcome': 'Bienvenido a Bilimano',
@@ -319,6 +322,9 @@ UI_TRANSLATIONS = {
         'search_any_language': 'Busca en cualquier idioma',
         'try_smart_match': 'Prueba Smart Match AI',
         'popular_categories': 'Categorías Populares',
+        'edit_service': 'Editar servicio',
+        'update_listing': 'Actualiza tu anuncio',
+        'save_changes': 'Guardar cambios',
     },
     'ru': {
         'welcome': 'Добро пожаловать в Bilimano',
@@ -417,6 +423,9 @@ UI_TRANSLATIONS = {
         'search_any_language': 'Поиск на любом языке',
         'try_smart_match': 'Попробуйте Умный подбор',
         'popular_categories': 'Популярные категории',
+        'edit_service': 'Редактировать услугу',
+        'update_listing': 'Обновите ваше объявление',
+        'save_changes': 'Сохранить изменения',
     },
     'ar': {
         'welcome': 'مرحباً بك في Bilimano',
@@ -515,5 +524,8 @@ UI_TRANSLATIONS = {
         'search_any_language': 'ابحث بأي لغة',
         'try_smart_match': 'جرب المطابقة الذكية',
         'popular_categories': 'الفئات الشائعة',
+        'edit_service': 'تعديل الخدمة',
+        'update_listing': 'تحديث إعلانك',
+        'save_changes': 'حفظ التغييرات',
     },
 }

@@ -704,6 +704,159 @@ class AddServiceState(AuthState):
             self.is_submitting = False
 
 
+class EditServiceState(AuthState):
+    """State for editing an existing service"""
+
+    # Service being edited
+    editing_id: str = ""
+    original_service: Dict = {}
+
+    # Form fields
+    title: str = ""
+    description: str = ""
+    category: str = "Home Cleaning"
+    location: str = ""
+    price: str = ""
+    contact_info: str = ""
+
+    # UI state
+    is_loading: bool = False
+    is_submitting: bool = False
+    error_message: str = ""
+    success_message: str = ""
+
+    def set_title(self, value: str):
+        self.title = value
+
+    def set_description(self, value: str):
+        self.description = value
+
+    def set_category(self, value: str):
+        self.category = value
+
+    def set_location(self, value: str):
+        self.location = value
+
+    def set_price(self, value: str):
+        self.price = value
+
+    def set_contact_info(self, value: str):
+        self.contact_info = value
+
+    def load_service(self):
+        """Load service data for editing from route parameter"""
+        self.is_loading = True
+        self.error_message = ""
+
+        # Get service_id from router params
+        service_id = self.router.page.params.get("service_id", "")
+        if not service_id:
+            self.error_message = "No service ID provided"
+            self.is_loading = False
+            return
+
+        self.editing_id = service_id
+        service = db.get_service(service_id)
+        if service:
+            # Verify ownership
+            if service.get("user_id") != self.user.get("user_id"):
+                self.error_message = "You can only edit your own services"
+                self.is_loading = False
+                return
+
+            self.original_service = service
+            self.title = service.get("title", "")
+            self.description = service.get("description", "")
+            self.category = service.get("category", "Home Cleaning")
+            self.location = service.get("location", "")
+            self.price = str(service.get("price", "")) if service.get("price") else ""
+            self.contact_info = service.get("contact_info", "")
+        else:
+            self.error_message = "Service not found"
+
+        self.is_loading = False
+
+    def save_service(self):
+        """Save service changes"""
+        print(f"[DEBUG] save_service called, editing_id={self.editing_id}")
+        self.error_message = ""
+        self.success_message = ""
+
+        # Validate required fields
+        if not self.title.strip():
+            self.error_message = "Title is required"
+            return
+
+        if not self.description.strip():
+            self.error_message = "Description is required"
+            return
+
+        if not self.location.strip():
+            self.error_message = "Location is required"
+            return
+
+        if not self.is_authenticated or not self.user:
+            self.error_message = "Please sign in to edit services"
+            return rx.redirect("/login")
+
+        self.is_submitting = True
+
+        # Content moderation
+        moderation_result = content_moderator.check_service_content(
+            self.title,
+            self.description
+        )
+        print(f"[DEBUG] moderation_result={moderation_result}")
+
+        if not moderation_result.get("approved", True):
+            self.error_message = f"Content not approved: {moderation_result.get('reason', 'Policy violation')}"
+            self.is_submitting = False
+            return
+
+        # Parse price
+        try:
+            price_value = float(self.price) if self.price.strip() else 0
+        except ValueError:
+            self.error_message = "Invalid price format"
+            self.is_submitting = False
+            return
+
+        # Update service
+        updates = {
+            "title": self.title.strip(),
+            "description": self.description.strip(),
+            "category": self.category,
+            "location": self.location.strip(),
+            "price": price_value,
+            "contact_info": self.contact_info.strip() if self.contact_info else "",
+        }
+        print(f"[DEBUG] Calling db.update_service({self.editing_id}, {updates})")
+
+        success = db.update_service(self.editing_id, updates)
+        print(f"[DEBUG] update_service returned: {success}")
+
+        if success:
+            self.success_message = "Service updated successfully!"
+            self.is_submitting = False
+            print("[DEBUG] Redirecting to /profile")
+            return rx.redirect("/profile")
+        else:
+            self.error_message = "Failed to update service. Please try again."
+            self.is_submitting = False
+
+    def delete_service(self):
+        """Delete the service"""
+        if not self.editing_id:
+            return
+
+        if not self.is_authenticated or not self.user:
+            return rx.redirect("/login")
+
+        success = db.delete_service(self.editing_id)
+        if success:
+            return rx.redirect("/profile")
+
+
 class MessagesState(AuthState):
     """State for Messages/Chat page"""
 
