@@ -266,296 +266,318 @@ def browse_page() -> rx.Component:
 
 def profile_page() -> rx.Component:
     """User profile page with editing"""
-    return rx.box(
-        navbar(),
-        # Main content with desktop offset
-        rx.box(
-            # Header
-            rx.box(
+
+    # Profile hero section
+    def profile_hero() -> rx.Component:
+        return rx.box(
+            rx.hstack(
                 rx.vstack(
-                    rx.heading(I18nState.txt_profile, size="7", color="white"),
-                    rx.text(I18nState.txt_manage_account, color="rgba(255,255,255,0.9)"),
-                    padding="3em 1em",
-                    align="center",
+                    rx.heading(
+                        rx.fragment("👤 ", I18nState.txt_profile),
+                        size="6",
+                        color="white",
+                    ),
+                    rx.text(
+                        I18nState.txt_manage_account,
+                        color="rgba(255,255,255,0.9)",
+                        font_size="0.95em",
+                    ),
+                    align_items="start",
+                    spacing="3",
                 ),
-                background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                rx.spacer(),
+                rx.box(
+                    rx.cond(
+                        ProfileState.avatar_url != "",
+                        rx.image(
+                            src=ProfileState.avatar_url,
+                            width="60px",
+                            height="60px",
+                            border_radius="50%",
+                            object_fit="cover",
+                            border="3px solid white",
+                        ),
+                        rx.avatar(fallback="U", size="6"),
+                    ),
+                    display=["none", "none", "block"],
+                ),
                 width="100%",
+                align="center",
             ),
-            # Content
-            rx.cond(
-            ProfileState.is_authenticated,
-            # Authenticated view
-            rx.box(
-                rx.vstack(
-                    # Profile Card
-                    rx.card(
-                        rx.vstack(
-                            # Avatar and basic info
-                            rx.hstack(
-                                rx.vstack(
-                                    rx.cond(
-                                        ProfileState.avatar_url != "",
-                                        rx.image(
-                                            src=ProfileState.avatar_url,
-                                            width="80px",
-                                            height="80px",
-                                            border_radius="50%",
-                                            object_fit="cover",
-                                        ),
-                                        rx.avatar(
-                                            fallback="U",
-                                            size="7",
-                                        ),
-                                    ),
-                                    # Compact upload/remove buttons
-                                    rx.hstack(
-                                        rx.upload(
-                                            rx.text(
-                                                "📷",
-                                                cursor="pointer",
-                                                _hover={"opacity": 0.7},
-                                            ),
-                                            id="avatar_upload",
-                                            accept={
-                                                "image/png": [".png"],
-                                                "image/jpeg": [".jpg", ".jpeg"],
-                                                "image/gif": [".gif"],
-                                            },
-                                            max_files=1,
-                                            on_drop=ProfileState.handle_avatar_upload(
-                                                rx.upload_files(upload_id="avatar_upload")
-                                            ),
-                                            border="none",
-                                            padding="0",
-                                        ),
-                                        rx.cond(
-                                            ProfileState.avatar_url != "",
-                                            rx.text(
-                                                "🗑️",
-                                                cursor="pointer",
-                                                on_click=ProfileState.remove_avatar,
-                                                _hover={"opacity": 0.7},
-                                            ),
-                                        ),
-                                        spacing="2",
-                                    ),
-                                    align="center",
-                                    spacing="2",
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+            padding="2em",
+            border_radius="15px",
+            margin_bottom="1.5em",
+            width="100%",
+        )
+
+    # Profile card component
+    def profile_card() -> rx.Component:
+        return rx.card(
+            rx.vstack(
+                # Avatar and basic info
+                rx.hstack(
+                    rx.vstack(
+                        rx.cond(
+                            ProfileState.avatar_url != "",
+                            rx.image(
+                                src=ProfileState.avatar_url,
+                                width="80px",
+                                height="80px",
+                                border_radius="50%",
+                                object_fit="cover",
+                            ),
+                            rx.avatar(
+                                fallback="U",
+                                size="7",
+                            ),
+                        ),
+                        # Compact upload/remove buttons
+                        rx.hstack(
+                            rx.upload(
+                                rx.text(
+                                    "📷",
+                                    cursor="pointer",
+                                    _hover={"opacity": 0.7},
                                 ),
+                                id="avatar_upload",
+                                accept={
+                                    "image/png": [".png"],
+                                    "image/jpeg": [".jpg", ".jpeg"],
+                                    "image/gif": [".gif"],
+                                },
+                                max_files=1,
+                                on_drop=ProfileState.handle_avatar_upload(
+                                    rx.upload_files(upload_id="avatar_upload")
+                                ),
+                                border="none",
+                                padding="0",
+                            ),
+                            rx.cond(
+                                ProfileState.avatar_url != "",
+                                rx.text(
+                                    "🗑️",
+                                    cursor="pointer",
+                                    on_click=ProfileState.remove_avatar,
+                                    _hover={"opacity": 0.7},
+                                ),
+                            ),
+                            spacing="2",
+                        ),
+                        align="center",
+                        spacing="2",
+                    ),
+                    rx.vstack(
+                        rx.heading(
+                            rx.cond(
+                                ProfileState.display_name != "",
+                                ProfileState.display_name,
+                                ProfileState.user.get("email", "User"),
+                            ),
+                            size="5",
+                        ),
+                        rx.text(ProfileState.user.get("email", ""), color="gray"),
+                        rx.hstack(
+                            rx.cond(
+                                ProfileState.first_name != "",
+                                rx.text(ProfileState.first_name, font_weight="500"),
+                            ),
+                            rx.cond(
+                                ProfileState.last_name != "",
+                                rx.text(ProfileState.last_name, font_weight="500"),
+                            ),
+                            spacing="2",
+                        ),
+                        align_items="start",
+                        spacing="1",
+                    ),
+                    spacing="4",
+                    width="100%",
+                ),
+                rx.divider(width="100%"),
+                # Messages
+                rx.cond(
+                    ProfileState.error_message != "",
+                    rx.callout(
+                        ProfileState.error_message,
+                        icon="x",
+                        color="red",
+                        width="100%",
+                    ),
+                ),
+                rx.cond(
+                    ProfileState.success_message != "",
+                    rx.callout(
+                        ProfileState.success_message,
+                        icon="check",
+                        color="green",
+                        width="100%",
+                    ),
+                ),
+                # Edit form (conditionally shown)
+                rx.cond(
+                    ProfileState.show_edit_form,
+                    rx.vstack(
+                        rx.heading(I18nState.txt_edit_profile, size="4"),
+                        rx.vstack(
+                            rx.text(I18nState.txt_first_name, font_weight="bold", font_size="0.9em"),
+                            rx.input(
+                                value=ProfileState.first_name,
+                                on_change=ProfileState.set_first_name,
+                                width="100%",
+                            ),
+                            align_items="start",
+                            width="100%",
+                        ),
+                        rx.vstack(
+                            rx.text(I18nState.txt_last_name, font_weight="bold", font_size="0.9em"),
+                            rx.input(
+                                value=ProfileState.last_name,
+                                on_change=ProfileState.set_last_name,
+                                width="100%",
+                            ),
+                            align_items="start",
+                            width="100%",
+                        ),
+                        rx.vstack(
+                            rx.text(I18nState.txt_display_name, font_weight="bold", font_size="0.9em"),
+                            rx.input(
+                                value=ProfileState.display_name,
+                                on_change=ProfileState.set_display_name,
+                                width="100%",
+                            ),
+                            align_items="start",
+                            width="100%",
+                        ),
+                        rx.hstack(
+                            rx.button(
+                                I18nState.txt_save_changes,
+                                on_click=ProfileState.save_profile,
+                                color_scheme="blue",
+                                loading=ProfileState.is_saving,
+                            ),
+                            rx.button(
+                                I18nState.txt_cancel,
+                                on_click=ProfileState.toggle_edit_form,
+                                variant="outline",
+                            ),
+                            spacing="3",
+                        ),
+                        spacing="3",
+                        width="100%",
+                        padding="4",
+                        background="#f8f9fa",
+                        border_radius="8px",
+                    ),
+                ),
+                # Action buttons
+                rx.hstack(
+                    rx.cond(
+                        ~ProfileState.show_edit_form,
+                        rx.button(
+                            I18nState.txt_edit_profile,
+                            on_click=ProfileState.toggle_edit_form,
+                            variant="outline",
+                            color_scheme="blue",
+                        ),
+                    ),
+                    rx.button(
+                        I18nState.txt_sign_out,
+                        on_click=ProfileState.sign_out,
+                        variant="outline",
+                        color_scheme="red",
+                    ),
+                    spacing="3",
+                ),
+                spacing="4",
+                width="100%",
+                padding="6",
+            ),
+            width="100%",
+        )
+
+    # Services card component
+    def services_card() -> rx.Component:
+        return rx.card(
+            rx.vstack(
+                rx.hstack(
+                    rx.heading(I18nState.txt_my_services, size="5"),
+                    rx.spacer(),
+                    rx.link(
+                        rx.button(I18nState.txt_add_new, size="2", color_scheme="blue"),
+                        href="/add-service",
+                    ),
+                    width="100%",
+                ),
+                rx.divider(width="100%"),
+                rx.cond(
+                    ProfileState.my_services.length() > 0,
+                    rx.vstack(
+                        rx.foreach(
+                            ProfileState.my_services,
+                            lambda service: rx.hstack(
                                 rx.vstack(
-                                    rx.heading(
-                                        rx.cond(
-                                            ProfileState.display_name != "",
-                                            ProfileState.display_name,
-                                            ProfileState.user.get("email", "User"),
-                                        ),
-                                        size="5",
-                                    ),
-                                    rx.text(ProfileState.user.get("email", ""), color="gray"),
-                                    rx.hstack(
-                                        rx.cond(
-                                            ProfileState.first_name != "",
-                                            rx.text(ProfileState.first_name, font_weight="500"),
-                                        ),
-                                        rx.cond(
-                                            ProfileState.last_name != "",
-                                            rx.text(ProfileState.last_name, font_weight="500"),
-                                        ),
-                                        spacing="2",
-                                    ),
+                                    rx.text(service["title"], font_weight="bold"),
+                                    rx.text(service["category"], color="gray", font_size="0.85em"),
                                     align_items="start",
                                     spacing="1",
                                 ),
-                                spacing="4",
-                                width="100%",
-                            ),
-                            rx.divider(width="100%"),
-                            # Messages
-                            rx.cond(
-                                ProfileState.error_message != "",
-                                rx.callout(
-                                    ProfileState.error_message,
-                                    icon="x",
-                                    color="red",
-                                    width="100%",
-                                ),
-                            ),
-                            rx.cond(
-                                ProfileState.success_message != "",
-                                rx.callout(
-                                    ProfileState.success_message,
-                                    icon="check",
-                                    color="green",
-                                    width="100%",
-                                ),
-                            ),
-                            # Edit form (conditionally shown)
-                            rx.cond(
-                                ProfileState.show_edit_form,
-                                rx.vstack(
-                                    rx.heading(I18nState.txt_edit_profile, size="4"),
-                                    rx.vstack(
-                                        rx.text(I18nState.txt_first_name, font_weight="bold", font_size="0.9em"),
-                                        rx.input(
-                                            value=ProfileState.first_name,
-                                            on_change=ProfileState.set_first_name,
-                                            width="100%",
-                                        ),
-                                        align_items="start",
-                                        width="100%",
-                                    ),
-                                    rx.vstack(
-                                        rx.text(I18nState.txt_last_name, font_weight="bold", font_size="0.9em"),
-                                        rx.input(
-                                            value=ProfileState.last_name,
-                                            on_change=ProfileState.set_last_name,
-                                            width="100%",
-                                        ),
-                                        align_items="start",
-                                        width="100%",
-                                    ),
-                                    rx.vstack(
-                                        rx.text(I18nState.txt_display_name, font_weight="bold", font_size="0.9em"),
-                                        rx.input(
-                                            value=ProfileState.display_name,
-                                            on_change=ProfileState.set_display_name,
-                                            width="100%",
-                                        ),
-                                        align_items="start",
-                                        width="100%",
-                                    ),
-                                    rx.hstack(
-                                        rx.button(
-                                            I18nState.txt_save_changes,
-                                            on_click=ProfileState.save_profile,
-                                            color_scheme="blue",
-                                            loading=ProfileState.is_saving,
-                                        ),
-                                        rx.button(
-                                            I18nState.txt_cancel,
-                                            on_click=ProfileState.toggle_edit_form,
-                                            variant="outline",
-                                        ),
-                                        spacing="3",
-                                    ),
-                                    spacing="3",
-                                    width="100%",
-                                    padding="4",
-                                    background="#f8f9fa",
-                                    border_radius="8px",
-                                ),
-                            ),
-                            # Action buttons
-                            rx.hstack(
-                                rx.cond(
-                                    ~ProfileState.show_edit_form,
-                                    rx.button(
-                                        I18nState.txt_edit_profile,
-                                        on_click=ProfileState.toggle_edit_form,
-                                        variant="outline",
-                                        color_scheme="blue",
-                                    ),
-                                ),
-                                rx.button(
-                                    I18nState.txt_sign_out,
-                                    on_click=ProfileState.sign_out,
-                                    variant="outline",
-                                    color_scheme="red",
-                                ),
-                                spacing="3",
-                            ),
-                            spacing="4",
-                            width="100%",
-                            padding="6",
-                        ),
-                        width="100%",
-                        max_width="600px",
-                    ),
-                    # My Services section
-                    rx.card(
-                        rx.vstack(
-                            rx.hstack(
-                                rx.heading(I18nState.txt_my_services, size="5"),
                                 rx.spacer(),
-                                rx.link(
-                                    rx.button(I18nState.txt_add_new, size="2", color_scheme="blue"),
-                                    href="/add-service",
+                                rx.text(service["location"], color="gray", font_size="0.85em"),
+                                # Edit and Delete buttons
+                                rx.hstack(
+                                    rx.link(
+                                        rx.button(
+                                            rx.icon("pencil", size=14),
+                                            size="1",
+                                            variant="ghost",
+                                            color_scheme="blue",
+                                        ),
+                                        href=f"/edit-service/{service['id']}",
+                                    ),
+                                    rx.button(
+                                        rx.icon("trash-2", size=14),
+                                        size="1",
+                                        variant="ghost",
+                                        color_scheme="red",
+                                        on_click=lambda s=service: ProfileState.delete_service(s["id"]),
+                                    ),
+                                    spacing="1",
                                 ),
                                 width="100%",
+                                padding="3",
+                                border_bottom="1px solid #eee",
+                                align="center",
                             ),
-                            rx.divider(width="100%"),
-                            rx.cond(
-                                ProfileState.my_services.length() > 0,
-                                rx.vstack(
-                                    rx.foreach(
-                                        ProfileState.my_services,
-                                        lambda service: rx.hstack(
-                                            rx.vstack(
-                                                rx.text(service["title"], font_weight="bold"),
-                                                rx.text(service["category"], color="gray", font_size="0.85em"),
-                                                align_items="start",
-                                                spacing="1",
-                                            ),
-                                            rx.spacer(),
-                                            rx.text(service["location"], color="gray", font_size="0.85em"),
-                                            # Edit and Delete buttons
-                                            rx.hstack(
-                                                rx.link(
-                                                    rx.button(
-                                                        rx.icon("pencil", size=14),
-                                                        size="1",
-                                                        variant="ghost",
-                                                        color_scheme="blue",
-                                                    ),
-                                                    href=f"/edit-service/{service['id']}",
-                                                ),
-                                                rx.button(
-                                                    rx.icon("trash-2", size=14),
-                                                    size="1",
-                                                    variant="ghost",
-                                                    color_scheme="red",
-                                                    on_click=lambda s=service: ProfileState.delete_service(s["id"]),
-                                                ),
-                                                spacing="1",
-                                            ),
-                                            width="100%",
-                                            padding="3",
-                                            border_bottom="1px solid #eee",
-                                            align="center",
-                                        ),
-                                    ),
-                                    width="100%",
-                                    spacing="0",
-                                ),
-                                rx.center(
-                                    rx.vstack(
-                                        rx.text("📭", font_size="2em"),
-                                        rx.text(I18nState.txt_no_services_yet, color="gray"),
-                                        rx.link(
-                                            rx.button(I18nState.txt_create_first_service, size="2"),
-                                            href="/add-service",
-                                        ),
-                                        align="center",
-                                        spacing="2",
-                                    ),
-                                    padding="4",
-                                ),
-                            ),
-                            spacing="4",
-                            width="100%",
-                            padding="6",
                         ),
                         width="100%",
-                        max_width="600px",
+                        spacing="0",
                     ),
-                    spacing="4",
-                    align="center",
-                    width="100%",
+                    rx.center(
+                        rx.vstack(
+                            rx.text("📭", font_size="2em"),
+                            rx.text(I18nState.txt_no_services_yet, color="gray"),
+                            rx.link(
+                                rx.button(I18nState.txt_create_first_service, size="2"),
+                                href="/add-service",
+                            ),
+                            align="center",
+                            spacing="2",
+                        ),
+                        padding="4",
+                    ),
                 ),
-                padding="2em 1em",
+                spacing="4",
                 width="100%",
+                padding="6",
             ),
-            # Not authenticated view
+            width="100%",
+        )
+
+    return desktop_layout(
+        # Auth check - not authenticated
+        rx.cond(
+            ~ProfileState.is_authenticated,
             rx.center(
                 rx.card(
                     rx.vstack(
@@ -570,173 +592,231 @@ def profile_page() -> rx.Component:
                         align="center",
                         padding="6",
                     ),
-                    width="100%",
-                    max_width="400px",
                 ),
-                padding="4em 1em",
+                padding="4em",
                 min_height="60vh",
             ),
+            # Authenticated - show profile
+            rx.box(
+                # Desktop content
+                rx.box(
+                    profile_hero(),
+                    # Two column layout on desktop
+                    rx.grid(
+                        profile_card(),
+                        services_card(),
+                        columns="2",
+                        spacing="4",
+                        width="100%",
+                    ),
+                    padding=["1em", "1em", "4em"],
+                    display=["none", "none", "block"],
+                    width="100%",
+                ),
+                # Mobile content
+                rx.box(
+                    rx.vstack(
+                        # Mobile hero
+                        rx.box(
+                            rx.vstack(
+                                rx.heading(
+                                    rx.fragment("👤 ", I18nState.txt_profile),
+                                    size="5",
+                                    color="white",
+                                ),
+                                rx.text(
+                                    I18nState.txt_manage_account,
+                                    color="rgba(255,255,255,0.9)",
+                                    font_size="0.9em",
+                                ),
+                                align="center",
+                                spacing="2",
+                            ),
+                            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                            padding="1.5em",
+                            border_radius="12px",
+                            width="100%",
+                        ),
+                        profile_card(),
+                        services_card(),
+                        spacing="3",
+                        width="100%",
+                    ),
+                    padding="1em",
+                    display=["block", "block", "none"],
+                    width="100%",
+                ),
+            ),
         ),
-        # Desktop offset for sidebar and header
-        margin_left=["0", "0", "250px"],
-        padding_top=["0", "0", "60px"],
-        padding_bottom=["80px", "80px", "0"],
-        ),
-        footer(),
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
         on_mount=ProfileState.load_profile,
     )
 
 
 def add_service_page() -> rx.Component:
     """Add Service page - create new service listings"""
-    return rx.box(
-        navbar(),
-        # Main content with desktop offset
-        rx.box(
-            # Header
-            rx.box(
+
+    # Add service hero section
+    def add_service_hero() -> rx.Component:
+        return rx.box(
+            rx.hstack(
                 rx.vstack(
-                    rx.heading(I18nState.txt_add_service, size="7", color="white"),
-                    rx.text(I18nState.txt_share_skills, color="rgba(255,255,255,0.9)"),
-                    padding="3em 1em",
-                    align="center",
+                    rx.heading(
+                        rx.fragment("➕ ", I18nState.txt_add_service),
+                        size="6",
+                        color="white",
+                    ),
+                    rx.text(
+                        I18nState.txt_share_skills,
+                        color="rgba(255,255,255,0.9)",
+                        font_size="0.95em",
+                    ),
+                    align_items="start",
+                    spacing="3",
                 ),
-                background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
+                rx.spacer(),
+                rx.box(
+                    rx.text("🛠️", font_size="3em"),
+                    display=["none", "none", "block"],
+                ),
                 width="100%",
+                align="center",
             ),
-            # Form container
-            rx.center(
-            rx.cond(
-                AddServiceState.is_authenticated,
-                # Authenticated - show form
-                rx.card(
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+            padding="2em",
+            border_radius="15px",
+            margin_bottom="1.5em",
+            width="100%",
+        )
+
+    # Service form component
+    def service_form() -> rx.Component:
+        return rx.card(
+            rx.vstack(
+                rx.heading(I18nState.txt_service_details, size="5"),
+                # Error message
+                rx.cond(
+                    AddServiceState.error_message != "",
+                    rx.callout(
+                        AddServiceState.error_message,
+                        icon="triangle_alert",
+                        color="red",
+                        width="100%",
+                    ),
+                ),
+                # Success message
+                rx.cond(
+                    AddServiceState.success_message != "",
+                    rx.callout(
+                        AddServiceState.success_message,
+                        icon="check",
+                        color="green",
+                        width="100%",
+                    ),
+                ),
+                # Title
+                rx.vstack(
+                    rx.text(I18nState.txt_service_title + " *", font_weight="bold", font_size="0.9em"),
+                    rx.input(
+                        value=AddServiceState.title,
+                        on_change=AddServiceState.set_title,
+                        width="100%",
+                        size="3",
+                    ),
+                    align_items="start",
+                    width="100%",
+                ),
+                # Category
+                rx.vstack(
+                    rx.text(I18nState.txt_category + " *", font_weight="bold", font_size="0.9em"),
+                    rx.select(
+                        CATEGORIES,
+                        value=AddServiceState.category,
+                        on_change=AddServiceState.set_category,
+                        width="100%",
+                        size="3",
+                    ),
+                    align_items="start",
+                    width="100%",
+                ),
+                # Description
+                rx.vstack(
+                    rx.text(I18nState.txt_description + " *", font_weight="bold", font_size="0.9em"),
+                    rx.text_area(
+                        value=AddServiceState.description,
+                        on_change=AddServiceState.set_description,
+                        width="100%",
+                        min_height="120px",
+                    ),
+                    align_items="start",
+                    width="100%",
+                ),
+                # Location
+                rx.vstack(
+                    rx.text(I18nState.txt_location + " *", font_weight="bold", font_size="0.9em"),
+                    rx.input(
+                        value=AddServiceState.location,
+                        on_change=AddServiceState.set_location,
+                        width="100%",
+                        size="3",
+                    ),
+                    align_items="start",
+                    width="100%",
+                ),
+                # Price and Contact in row
+                rx.hstack(
                     rx.vstack(
-                        rx.heading(I18nState.txt_service_details, size="5"),
-                        # Error message
-                        rx.cond(
-                            AddServiceState.error_message != "",
-                            rx.callout(
-                                AddServiceState.error_message,
-                                icon="triangle_alert",
-                                color="red",
-                                width="100%",
-                            ),
-                        ),
-                        # Success message
-                        rx.cond(
-                            AddServiceState.success_message != "",
-                            rx.callout(
-                                AddServiceState.success_message,
-                                icon="check",
-                                color="green",
-                                width="100%",
-                            ),
-                        ),
-                        # Title
-                        rx.vstack(
-                            rx.text(I18nState.txt_service_title + " *", font_weight="bold", font_size="0.9em"),
-                            rx.input(
-                                value=AddServiceState.title,
-                                on_change=AddServiceState.set_title,
-                                width="100%",
-                                size="3",
-                            ),
-                            align_items="start",
-                            width="100%",
-                        ),
-                        # Category
-                        rx.vstack(
-                            rx.text(I18nState.txt_category + " *", font_weight="bold", font_size="0.9em"),
-                            rx.select(
-                                CATEGORIES,
-                                value=AddServiceState.category,
-                                on_change=AddServiceState.set_category,
-                                width="100%",
-                                size="3",
-                            ),
-                            align_items="start",
-                            width="100%",
-                        ),
-                        # Description
-                        rx.vstack(
-                            rx.text(I18nState.txt_description + " *", font_weight="bold", font_size="0.9em"),
-                            rx.text_area(
-                                value=AddServiceState.description,
-                                on_change=AddServiceState.set_description,
-                                width="100%",
-                                min_height="120px",
-                            ),
-                            align_items="start",
-                            width="100%",
-                        ),
-                        # Location
-                        rx.vstack(
-                            rx.text(I18nState.txt_location + " *", font_weight="bold", font_size="0.9em"),
-                            rx.input(
-                                value=AddServiceState.location,
-                                on_change=AddServiceState.set_location,
-                                width="100%",
-                                size="3",
-                            ),
-                            align_items="start",
-                            width="100%",
-                        ),
-                        # Price and Contact in row
-                        rx.hstack(
-                            rx.vstack(
-                                rx.text(I18nState.txt_price + " ($)", font_weight="bold", font_size="0.9em"),
-                                rx.input(
-                                    value=AddServiceState.price,
-                                    on_change=AddServiceState.set_price,
-                                    width="100%",
-                                    size="3",
-                                    type="number",
-                                ),
-                                align_items="start",
-                                width="100%",
-                            ),
-                            rx.vstack(
-                                rx.text(I18nState.txt_contact_info, font_weight="bold", font_size="0.9em"),
-                                rx.input(
-                                    value=AddServiceState.contact_info,
-                                    on_change=AddServiceState.set_contact_info,
-                                    width="100%",
-                                    size="3",
-                                ),
-                                align_items="start",
-                                width="100%",
-                            ),
-                            spacing="4",
-                            width="100%",
-                        ),
-                        rx.divider(width="100%"),
-                        # Submit button
-                        rx.button(
-                            I18nState.txt_create_listing,
-                            on_click=AddServiceState.submit_service,
+                        rx.text(I18nState.txt_price + " ($)", font_weight="bold", font_size="0.9em"),
+                        rx.input(
+                            value=AddServiceState.price,
+                            on_change=AddServiceState.set_price,
                             width="100%",
                             size="3",
-                            color_scheme="blue",
-                            loading=AddServiceState.is_submitting,
+                            type="number",
                         ),
-                        rx.text(
-                            I18nState.txt_required_fields,
-                            color="gray",
-                            font_size="0.8em",
-                        ),
-                        spacing="4",
+                        align_items="start",
                         width="100%",
-                        padding="6",
                     ),
+                    rx.vstack(
+                        rx.text(I18nState.txt_contact_info, font_weight="bold", font_size="0.9em"),
+                        rx.input(
+                            value=AddServiceState.contact_info,
+                            on_change=AddServiceState.set_contact_info,
+                            width="100%",
+                            size="3",
+                        ),
+                        align_items="start",
+                        width="100%",
+                    ),
+                    spacing="4",
                     width="100%",
-                    max_width="600px",
                 ),
-                # Not authenticated - prompt to login
+                rx.divider(width="100%"),
+                # Submit button
+                rx.button(
+                    I18nState.txt_create_listing,
+                    on_click=AddServiceState.submit_service,
+                    width="100%",
+                    size="3",
+                    color_scheme="blue",
+                    loading=AddServiceState.is_submitting,
+                ),
+                rx.text(
+                    I18nState.txt_required_fields,
+                    color="gray",
+                    font_size="0.8em",
+                ),
+                spacing="4",
+                width="100%",
+                padding="6",
+            ),
+            width="100%",
+        )
+
+    return desktop_layout(
+        # Auth check - not authenticated
+        rx.cond(
+            ~AddServiceState.is_authenticated,
+            rx.center(
                 rx.card(
                     rx.vstack(
                         rx.text("🔒", font_size="3em"),
@@ -758,24 +838,54 @@ def add_service_page() -> rx.Component:
                         align="center",
                         padding="6",
                     ),
+                ),
+                padding="4em",
+                min_height="60vh",
+            ),
+            # Authenticated - show form
+            rx.box(
+                # Desktop content
+                rx.box(
+                    add_service_hero(),
+                    service_form(),
+                    padding=["1em", "1em", "4em"],
+                    display=["none", "none", "block"],
                     width="100%",
-                    max_width="400px",
+                ),
+                # Mobile content
+                rx.box(
+                    rx.vstack(
+                        # Mobile hero
+                        rx.box(
+                            rx.vstack(
+                                rx.heading(
+                                    rx.fragment("➕ ", I18nState.txt_add_service),
+                                    size="5",
+                                    color="white",
+                                ),
+                                rx.text(
+                                    I18nState.txt_share_skills,
+                                    color="rgba(255,255,255,0.9)",
+                                    font_size="0.9em",
+                                ),
+                                align="center",
+                                spacing="2",
+                            ),
+                            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                            padding="1.5em",
+                            border_radius="12px",
+                            width="100%",
+                        ),
+                        service_form(),
+                        spacing="3",
+                        width="100%",
+                    ),
+                    padding="1em",
+                    display=["block", "block", "none"],
+                    width="100%",
                 ),
             ),
-            padding="2em 1em",
-            width="100%",
         ),
-        # Desktop offset for sidebar and header
-        margin_left=["0", "0", "250px"],
-        padding_top=["0", "0", "60px"],
-        padding_bottom=["80px", "80px", "0"],
-        ),
-        footer(),
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
     )
 
 
@@ -1305,15 +1415,291 @@ def chat_list_item(chat: dict) -> rx.Component:
 
 def messages_page() -> rx.Component:
     """Messages/Chat page"""
-    return rx.box(
-        navbar(),
-        # Main content with desktop offset
-        rx.box(
-            # Auth check
-            rx.cond(
-                ~MessagesState.is_authenticated,
-                # Not authenticated
-                rx.center(
+
+    # Messages hero section
+    def messages_hero() -> rx.Component:
+        return rx.box(
+            rx.hstack(
+                rx.vstack(
+                    rx.heading(
+                        rx.fragment("💬 ", I18nState.txt_messages),
+                        size="6",
+                        color="white",
+                    ),
+                    rx.text(
+                        I18nState.txt_conversations,
+                        color="rgba(255,255,255,0.9)",
+                        font_size="0.95em",
+                    ),
+                    rx.cond(
+                        MessagesState.is_gemini_enabled,
+                        rx.badge("🤖 AI Translation", color_scheme="green", size="2"),
+                    ),
+                    align_items="start",
+                    spacing="3",
+                ),
+                rx.spacer(),
+                rx.box(
+                    rx.text("📨", font_size="3em"),
+                    display=["none", "none", "block"],
+                ),
+                width="100%",
+                align="center",
+            ),
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+            padding="2em",
+            border_radius="15px",
+            margin_bottom="1.5em",
+            width="100%",
+        )
+
+    # Chat container component
+    def chat_container() -> rx.Component:
+        return rx.hstack(
+            # Chat list (left column)
+            rx.box(
+                rx.vstack(
+                    rx.heading(I18nState.txt_conversations, size="4", padding="1em"),
+                    rx.divider(),
+                    # Chat list
+                    rx.cond(
+                        MessagesState.has_chats,
+                        rx.vstack(
+                            rx.foreach(
+                                MessagesState.chats,
+                                chat_list_item,
+                            ),
+                            width="100%",
+                            spacing="0",
+                        ),
+                        rx.center(
+                            rx.vstack(
+                                rx.text("📭", font_size="2em"),
+                                rx.text(I18nState.txt_no_messages, color="gray"),
+                                rx.text(
+                                    "Start a conversation by contacting a service provider",
+                                    font_size="0.85em",
+                                    color="gray",
+                                    text_align="center",
+                                ),
+                                spacing="2",
+                                align="center",
+                                padding="2em",
+                            ),
+                        ),
+                    ),
+                    width="100%",
+                    align_items="stretch",
+                ),
+                width=["100%", "100%", "300px"],
+                min_width="280px",
+                border_right="1px solid #eee",
+                height="calc(100vh - 350px)",
+                overflow_y="auto",
+                display=["none", "none", "block"],
+            ),
+            # Chat view (right column)
+            rx.box(
+                rx.cond(
+                    MessagesState.has_selected_chat,
+                    # Chat selected - show messages
+                    rx.vstack(
+                        # Chat header
+                        rx.hstack(
+                            rx.avatar(
+                                fallback="U",
+                                size="3",
+                            ),
+                            rx.vstack(
+                                rx.heading(
+                                    MessagesState.other_user.get("display_name", "User"),
+                                    size="4",
+                                ),
+                                rx.cond(
+                                    MessagesState.chat_service.get("title", "") != "",
+                                    rx.text(
+                                        MessagesState.chat_service.get("title", ""),
+                                        font_size="0.85em",
+                                        color="gray",
+                                    ),
+                                ),
+                                align_items="start",
+                                spacing="0",
+                            ),
+                            rx.spacer(),
+                            rx.cond(
+                                MessagesState.is_gemini_enabled,
+                                rx.badge("🤖 AI", color_scheme="green"),
+                            ),
+                            width="100%",
+                            padding="1em",
+                            border_bottom="1px solid #eee",
+                        ),
+                        # Messages container
+                        rx.box(
+                            rx.cond(
+                                MessagesState.translated_messages.length() > 0,
+                                rx.vstack(
+                                    rx.foreach(
+                                        MessagesState.translated_messages,
+                                        lambda msg: chat_message(
+                                            msg,
+                                            MessagesState.user.get("user_id", ""),
+                                        ),
+                                    ),
+                                    width="100%",
+                                    spacing="1",
+                                    padding="1em",
+                                ),
+                                rx.center(
+                                    rx.text(
+                                        "No messages yet. Start the conversation!",
+                                        color="gray",
+                                    ),
+                                    padding="3em",
+                                ),
+                            ),
+                            flex="1",
+                            overflow_y="auto",
+                            width="100%",
+                        ),
+                        # Smart replies
+                        rx.cond(
+                            MessagesState.show_smart_replies,
+                            rx.box(
+                                rx.vstack(
+                                    rx.text(
+                                        "💡 Suggested replies:",
+                                        font_weight="bold",
+                                        font_size="0.85em",
+                                    ),
+                                    rx.hstack(
+                                        rx.foreach(
+                                            MessagesState.smart_replies,
+                                            lambda reply: rx.button(
+                                                reply,
+                                                size="1",
+                                                variant="outline",
+                                                on_click=lambda: MessagesState.send_smart_reply(reply),
+                                            ),
+                                        ),
+                                        wrap="wrap",
+                                        spacing="2",
+                                    ),
+                                    spacing="2",
+                                    padding="0.75em 1em",
+                                    width="100%",
+                                ),
+                                background="#f8f9fa",
+                                border_top="1px solid #eee",
+                            ),
+                        ),
+                        # Error message (above input for visibility)
+                        rx.box(
+                            rx.cond(
+                                MessagesState.error_message != "",
+                                rx.callout(
+                                    MessagesState.error_message,
+                                    icon="triangle_alert",
+                                    color="red",
+                                    width="100%",
+                                ),
+                                rx.fragment(),
+                            ),
+                            padding_x="1em",
+                            padding_y="0.5em",
+                            display=rx.cond(
+                                MessagesState.error_message != "",
+                                "block",
+                                "none",
+                            ),
+                        ),
+                        # Smart replies button (always visible when AI enabled)
+                        rx.cond(
+                            MessagesState.is_gemini_enabled,
+                            rx.box(
+                                rx.button(
+                                    "✨ Get Smart Replies",
+                                    variant="soft",
+                                    color_scheme="purple",
+                                    on_click=MessagesState.generate_smart_replies,
+                                    width="100%",
+                                ),
+                                padding="0.5em 1em",
+                                border_top="1px solid #eee",
+                            ),
+                        ),
+                        # Message input - larger text area
+                        rx.box(
+                            rx.vstack(
+                                rx.el.textarea(
+                                    placeholder="Type a message...",
+                                    value=MessagesState.message_input,
+                                    on_change=MessagesState.set_message_input,
+                                    style={
+                                        "width": "100%",
+                                        "min_height": "100px",
+                                        "padding": "12px",
+                                        "border": "1px solid #ddd",
+                                        "border_radius": "8px",
+                                        "font_size": "16px",
+                                        "resize": "vertical",
+                                    },
+                                ),
+                                rx.hstack(
+                                    rx.spacer(),
+                                    rx.button(
+                                        I18nState.txt_send,
+                                        on_click=MessagesState.send_message,
+                                        color_scheme="blue",
+                                        size="3",
+                                        loading=MessagesState.is_sending,
+                                    ),
+                                    width="100%",
+                                    padding_top="0.5em",
+                                ),
+                                spacing="2",
+                                width="100%",
+                                padding="1em",
+                            ),
+                            border_top="1px solid #eee",
+                        ),
+                        height="calc(100vh - 350px)",
+                        width="100%",
+                    ),
+                    # No chat selected
+                    rx.center(
+                        rx.vstack(
+                            rx.text("👈", font_size="3em"),
+                            rx.heading(I18nState.txt_select_conversation, size="5"),
+                            rx.text(
+                                "Choose a conversation from the list to start chatting",
+                                color="gray",
+                            ),
+                            spacing="4",
+                            align="center",
+                        ),
+                        height="calc(100vh - 350px)",
+                    ),
+                ),
+                flex="1",
+                min_width="0",
+            ),
+            width="100%",
+            height="calc(100vh - 350px)",
+            border="1px solid #eee",
+            border_radius="10px",
+            overflow="hidden",
+            background="white",
+            spacing="0",
+        )
+
+    return desktop_layout(
+        # Auth check - not authenticated
+        rx.cond(
+            ~MessagesState.is_authenticated,
+            rx.center(
+                rx.card(
                     rx.vstack(
                         rx.text("🔒", font_size="3em"),
                         rx.heading(I18nState.txt_sign_in_required, size="5"),
@@ -1324,279 +1710,83 @@ def messages_page() -> rx.Component:
                         ),
                         spacing="4",
                         align="center",
+                        padding="6",
                     ),
-                    padding="4em",
-                    min_height="60vh",
                 ),
-                # Authenticated - show messages
+                padding="4em",
+                min_height="60vh",
+            ),
+            # Authenticated - show messages
+            rx.box(
+                # Desktop content
                 rx.box(
-                    # Header
-                    rx.box(
-                        rx.vstack(
-                            rx.heading(I18nState.txt_messages, size="7", color="white"),
-                            rx.text(I18nState.txt_conversations, color="rgba(255,255,255,0.9)"),
-                            padding="2em 1em",
-                            align="center",
-                        ),
-                        background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
-                        width="100%",
-                    ),
-                    # Main content - two columns
-                    rx.center(
-                    rx.hstack(
-                        # Chat list (left column)
+                    messages_hero(),
+                    chat_container(),
+                    padding=["1em", "1em", "4em"],
+                    display=["none", "none", "block"],
+                    width="100%",
+                ),
+                # Mobile content
+                rx.box(
+                    rx.vstack(
+                        # Mobile hero
                         rx.box(
                             rx.vstack(
-                                rx.heading(I18nState.txt_conversations, size="4", padding="1em"),
-                                rx.divider(),
-                                # Chat list
-                                rx.cond(
-                                    MessagesState.has_chats,
-                                    rx.vstack(
-                                        rx.foreach(
-                                            MessagesState.chats,
-                                            chat_list_item,
-                                        ),
-                                        width="100%",
-                                        spacing="0",
+                                rx.heading(
+                                    rx.fragment("💬 ", I18nState.txt_messages),
+                                    size="5",
+                                    color="white",
+                                ),
+                                rx.text(
+                                    I18nState.txt_conversations,
+                                    color="rgba(255,255,255,0.9)",
+                                    font_size="0.9em",
+                                ),
+                                align="center",
+                                spacing="2",
+                            ),
+                            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                            padding="1.5em",
+                            border_radius="12px",
+                            width="100%",
+                        ),
+                        # Mobile chat list or chat view
+                        rx.cond(
+                            MessagesState.has_chats,
+                            rx.card(
+                                rx.vstack(
+                                    rx.foreach(
+                                        MessagesState.chats,
+                                        chat_list_item,
                                     ),
-                                    rx.center(
-                                        rx.vstack(
-                                            rx.text("📭", font_size="2em"),
-                                            rx.text(I18nState.txt_no_messages, color="gray"),
-                                            rx.text(
-                                                "Start a conversation by contacting a service provider",
-                                                font_size="0.85em",
-                                                color="gray",
-                                                text_align="center",
-                                            ),
-                                            spacing="2",
-                                            align="center",
-                                            padding="2em",
-                                        ),
+                                    width="100%",
+                                    spacing="0",
+                                ),
+                                width="100%",
+                            ),
+                            rx.card(
+                                rx.center(
+                                    rx.vstack(
+                                        rx.text("📭", font_size="2em"),
+                                        rx.text(I18nState.txt_no_messages, color="gray"),
+                                        spacing="2",
+                                        align="center",
+                                        padding="2em",
                                     ),
                                 ),
                                 width="100%",
-                                align_items="stretch",
                             ),
-                            width=["100%", "100%", "300px"],
-                            min_width="280px",
-                            border_right="1px solid #eee",
-                            height="calc(100vh - 200px)",
-                            overflow_y="auto",
-                            display=["none", "none", "block"],
                         ),
-                        # Chat view (right column)
-                        rx.box(
-                            rx.cond(
-                                MessagesState.has_selected_chat,
-                                # Chat selected - show messages
-                                rx.vstack(
-                                    # Chat header
-                                    rx.hstack(
-                                        rx.avatar(
-                                            fallback="U",
-                                            size="3",
-                                        ),
-                                        rx.vstack(
-                                            rx.heading(
-                                                MessagesState.other_user.get("display_name", "User"),
-                                                size="4",
-                                            ),
-                                            rx.cond(
-                                                MessagesState.chat_service.get("title", "") != "",
-                                                rx.text(
-                                                    MessagesState.chat_service.get("title", ""),
-                                                    font_size="0.85em",
-                                                    color="gray",
-                                                ),
-                                            ),
-                                            align_items="start",
-                                            spacing="0",
-                                        ),
-                                        rx.spacer(),
-                                        rx.cond(
-                                            MessagesState.is_gemini_enabled,
-                                            rx.badge("🤖 AI", color_scheme="green"),
-                                        ),
-                                        width="100%",
-                                        padding="1em",
-                                        border_bottom="1px solid #eee",
-                                    ),
-                                    # Messages container
-                                    rx.box(
-                                        rx.cond(
-                                            MessagesState.translated_messages.length() > 0,
-                                            rx.vstack(
-                                                rx.foreach(
-                                                    MessagesState.translated_messages,
-                                                    lambda msg: chat_message(
-                                                        msg,
-                                                        MessagesState.user.get("user_id", ""),
-                                                    ),
-                                                ),
-                                                width="100%",
-                                                spacing="1",
-                                                padding="1em",
-                                            ),
-                                            rx.center(
-                                                rx.text(
-                                                    "No messages yet. Start the conversation!",
-                                                    color="gray",
-                                                ),
-                                                padding="3em",
-                                            ),
-                                        ),
-                                        flex="1",
-                                        overflow_y="auto",
-                                        width="100%",
-                                    ),
-                                    # Smart replies
-                                    rx.cond(
-                                        MessagesState.show_smart_replies,
-                                        rx.box(
-                                            rx.vstack(
-                                                rx.text(
-                                                    "💡 Suggested replies:",
-                                                    font_weight="bold",
-                                                    font_size="0.85em",
-                                                ),
-                                                rx.hstack(
-                                                    rx.foreach(
-                                                        MessagesState.smart_replies,
-                                                        lambda reply: rx.button(
-                                                            reply,
-                                                            size="1",
-                                                            variant="outline",
-                                                            on_click=lambda: MessagesState.send_smart_reply(reply),
-                                                        ),
-                                                    ),
-                                                    wrap="wrap",
-                                                    spacing="2",
-                                                ),
-                                                spacing="2",
-                                                padding="0.75em 1em",
-                                                width="100%",
-                                            ),
-                                            background="#f8f9fa",
-                                            border_top="1px solid #eee",
-                                        ),
-                                    ),
-                                    # Error message (above input for visibility)
-                                    rx.box(
-                                        rx.cond(
-                                            MessagesState.error_message != "",
-                                            rx.callout(
-                                                MessagesState.error_message,
-                                                icon="triangle_alert",
-                                                color="red",
-                                                width="100%",
-                                            ),
-                                            rx.fragment(),
-                                        ),
-                                        padding_x="1em",
-                                        padding_y="0.5em",
-                                        display=rx.cond(
-                                            MessagesState.error_message != "",
-                                            "block",
-                                            "none",
-                                        ),
-                                    ),
-                                    # Smart replies button (always visible when AI enabled)
-                                    rx.cond(
-                                        MessagesState.is_gemini_enabled,
-                                        rx.box(
-                                            rx.button(
-                                                "✨ Get Smart Replies",
-                                                variant="soft",
-                                                color_scheme="purple",
-                                                on_click=MessagesState.generate_smart_replies,
-                                                width="100%",
-                                            ),
-                                            padding="0.5em 1em",
-                                            border_top="1px solid #eee",
-                                        ),
-                                    ),
-                                    # Message input - larger text area
-                                    rx.box(
-                                        rx.vstack(
-                                            rx.el.textarea(
-                                                placeholder="Type a message...",
-                                                value=MessagesState.message_input,
-                                                on_change=MessagesState.set_message_input,
-                                                style={
-                                                    "width": "100%",
-                                                    "min_height": "100px",
-                                                    "padding": "12px",
-                                                    "border": "1px solid #ddd",
-                                                    "border_radius": "8px",
-                                                    "font_size": "16px",
-                                                    "resize": "vertical",
-                                                },
-                                            ),
-                                            rx.hstack(
-                                                rx.spacer(),
-                                                rx.button(
-                                                    I18nState.txt_send,
-                                                    on_click=MessagesState.send_message,
-                                                    color_scheme="blue",
-                                                    size="3",
-                                                    loading=MessagesState.is_sending,
-                                                ),
-                                                width="100%",
-                                                padding_top="0.5em",
-                                            ),
-                                            spacing="2",
-                                            width="100%",
-                                            padding="1em",
-                                        ),
-                                        border_top="1px solid #eee",
-                                    ),
-                                    height="calc(100vh - 200px)",
-                                    width="100%",
-                                ),
-                                # No chat selected
-                                rx.center(
-                                    rx.vstack(
-                                        rx.text("👈", font_size="3em"),
-                                        rx.heading(I18nState.txt_select_conversation, size="5"),
-                                        rx.text(
-                                            "Choose a conversation from the list to start chatting",
-                                            color="gray",
-                                        ),
-                                        spacing="4",
-                                        align="center",
-                                    ),
-                                    height="calc(100vh - 200px)",
-                                ),
-                            ),
-                            flex="1",
-                            min_width="0",
-                        ),
+                        spacing="3",
                         width="100%",
-                        max_width="1000px",
-                        height="calc(100vh - 200px)",
-                        border="1px solid #eee",
-                        border_radius="10px",
-                        overflow="hidden",
-                        background="white",
-                        spacing="0",
                     ),
                     padding="1em",
-                ),
+                    display=["block", "block", "none"],
+                    width="100%",
                 ),
             ),
-            # Desktop offset for sidebar and header
-            margin_left=["0", "0", "250px"],
-            padding_top=["0", "0", "60px"],
-            padding_bottom=["80px", "80px", "0"],
         ),
-        footer(),
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
+        on_mount=MessagesState.load_chats,
     )
 
 
@@ -1692,15 +1882,238 @@ def smart_match_result_card(service: dict, index: int) -> rx.Component:
 
 def smart_match_page() -> rx.Component:
     """Smart Match - AI-powered service discovery"""
-    return rx.box(
-        navbar(),
-        # Main content with desktop offset
-        rx.box(
-            # Auth check
-            rx.cond(
-                ~SmartMatchState.is_authenticated,
-                # Not authenticated
-                rx.center(
+
+    # Smart Match welcome hero (similar to home page hero)
+    def smart_match_hero() -> rx.Component:
+        return rx.box(
+            rx.hstack(
+                rx.vstack(
+                    rx.heading(
+                        rx.fragment("✨ ", I18nState.txt_smart_match),
+                        size="6",
+                        color="white",
+                    ),
+                    rx.text(
+                        I18nState.txt_find_provider,
+                        color="rgba(255,255,255,0.9)",
+                        font_size="0.95em",
+                    ),
+                    # AI Status badge
+                    rx.cond(
+                        SmartMatchState.is_ai_enabled,
+                        rx.badge("🤖 AI Active", color_scheme="green", size="2"),
+                        rx.badge("🔤 Basic Mode", color_scheme="yellow", size="2"),
+                    ),
+                    align_items="start",
+                    spacing="3",
+                ),
+                rx.spacer(),
+                rx.box(
+                    rx.text("🎯", font_size="3em"),
+                    display=["none", "none", "block"],
+                ),
+                width="100%",
+                align="center",
+            ),
+            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+            padding="2em",
+            border_radius="15px",
+            margin_bottom="1.5em",
+            width="100%",
+        )
+
+    # Smart match content card
+    def smart_match_content() -> rx.Component:
+        return rx.card(
+            rx.vstack(
+                # Stage: Initial
+                rx.cond(
+                    SmartMatchState.is_initial_stage,
+                    rx.vstack(
+                        rx.heading(f"👋 {I18nState.txt_welcome_smart_match}", size="5"),
+                        rx.text(
+                            "Tell me what service you're looking for, and I'll find the best matches for you.",
+                            color="gray",
+                            text_align="center",
+                        ),
+                        rx.vstack(
+                            rx.text("Try saying:", font_weight="bold"),
+                            rx.text("• 'I need someone to walk my dog on weekdays'", color="gray", font_size="0.9em"),
+                            rx.text("• 'Looking for a house cleaner in Madrid'", color="gray", font_size="0.9em"),
+                            rx.text("• 'Need a math tutor for my teenager'", color="gray", font_size="0.9em"),
+                            align_items="start",
+                            padding="1em",
+                            background="#f8f9fa",
+                            border_radius="8px",
+                            width="100%",
+                        ),
+                        rx.divider(width="100%"),
+                        # Search input
+                        rx.vstack(
+                            rx.input(
+                                placeholder=I18nState.txt_what_looking_for,
+                                value=SmartMatchState.user_input,
+                                on_change=SmartMatchState.set_user_input,
+                                width="100%",
+                                size="3",
+                            ),
+                            rx.button(
+                                I18nState.txt_search_services,
+                                on_click=SmartMatchState.start_search,
+                                color_scheme="blue",
+                                width="100%",
+                                size="3",
+                                loading=SmartMatchState.is_loading,
+                            ),
+                            spacing="3",
+                            width="100%",
+                        ),
+                        spacing="4",
+                        padding="4",
+                        width="100%",
+                        align="center",
+                    ),
+                ),
+                # Stage: Gathering more info
+                rx.cond(
+                    SmartMatchState.is_gathering_stage,
+                    rx.vstack(
+                        rx.heading(f"💬 {I18nState.txt_refine_search}", size="5"),
+                        # Conversation history
+                        rx.vstack(
+                            rx.foreach(
+                                SmartMatchState.conversation,
+                                lambda msg: rx.box(
+                                    rx.text(
+                                        msg["content"],
+                                        color=rx.cond(msg["role"] == "user", "white", "black"),
+                                    ),
+                                    background=rx.cond(msg["role"] == "user", "#4F7DF3", "#f0f0f0"),
+                                    padding="0.75em 1em",
+                                    border_radius="15px",
+                                    max_width="80%",
+                                    align_self=rx.cond(msg["role"] == "user", "flex-end", "flex-start"),
+                                ),
+                            ),
+                            width="100%",
+                            spacing="2",
+                            padding="1em",
+                        ),
+                        # Follow-up input
+                        rx.hstack(
+                            rx.input(
+                                placeholder="Your answer...",
+                                value=SmartMatchState.user_input,
+                                on_change=SmartMatchState.set_user_input,
+                                width="100%",
+                                size="3",
+                            ),
+                            rx.button(
+                                I18nState.txt_continue,
+                                on_click=SmartMatchState.continue_conversation,
+                                color_scheme="blue",
+                                loading=SmartMatchState.is_loading,
+                            ),
+                            width="100%",
+                            spacing="2",
+                        ),
+                        rx.button(
+                            I18nState.txt_skip_results,
+                            on_click=SmartMatchState.skip_to_results,
+                            variant="ghost",
+                            width="100%",
+                        ),
+                        spacing="4",
+                        padding="4",
+                        width="100%",
+                    ),
+                ),
+                # Stage: Results
+                rx.cond(
+                    SmartMatchState.is_results_stage,
+                    rx.vstack(
+                        rx.heading(f"🎯 {I18nState.txt_recommendations}", size="5"),
+                        # AI message (if any)
+                        rx.cond(
+                            SmartMatchState.conversation.length() > 0,
+                            rx.box(
+                                rx.foreach(
+                                    SmartMatchState.conversation,
+                                    lambda msg: rx.cond(
+                                        msg["role"] == "assistant",
+                                        rx.box(
+                                            rx.hstack(
+                                                rx.text("🤖", font_size="1.2em"),
+                                                rx.text(msg["content"], color="gray"),
+                                                spacing="2",
+                                            ),
+                                            padding="1em",
+                                            background="#e8f4fd",
+                                            border_radius="8px",
+                                            width="100%",
+                                            margin_bottom="1em",
+                                        ),
+                                        rx.fragment(),
+                                    ),
+                                ),
+                            ),
+                        ),
+                        # Results list
+                        rx.cond(
+                            SmartMatchState.has_results,
+                            rx.vstack(
+                                rx.foreach(
+                                    SmartMatchState.results,
+                                    lambda service, idx: smart_match_result_card(service, idx),
+                                ),
+                                width="100%",
+                                spacing="3",
+                            ),
+                            rx.center(
+                                rx.vstack(
+                                    rx.text("😕", font_size="3em"),
+                                    rx.text(I18nState.txt_no_matches, color="gray"),
+                                    spacing="2",
+                                    align="center",
+                                ),
+                                padding="2em",
+                            ),
+                        ),
+                        # Action buttons
+                        rx.divider(width="100%"),
+                        rx.hstack(
+                            rx.button(
+                                f"🔄 {I18nState.txt_start_over}",
+                                on_click=SmartMatchState.start_over,
+                                variant="outline",
+                            ),
+                            rx.link(
+                                rx.button(
+                                    f"🔍 {I18nState.txt_browse}",
+                                    variant="outline",
+                                ),
+                                href="/browse",
+                            ),
+                            spacing="3",
+                            justify="center",
+                            width="100%",
+                        ),
+                        spacing="4",
+                        padding="4",
+                        width="100%",
+                    ),
+                ),
+                width="100%",
+            ),
+            width="100%",
+        )
+
+    return desktop_layout(
+        # Auth check - not authenticated
+        rx.cond(
+            ~SmartMatchState.is_authenticated,
+            rx.center(
+                rx.card(
                     rx.vstack(
                         rx.text("🔒", font_size="3em"),
                         rx.heading(I18nState.txt_sign_in_required, size="5"),
@@ -1711,232 +2124,62 @@ def smart_match_page() -> rx.Component:
                         ),
                         spacing="4",
                         align="center",
+                        padding="6",
                     ),
-                    padding="4em",
-                    min_height="60vh",
                 ),
-                # Authenticated
+                padding="4em",
+                min_height="60vh",
+            ),
+            # Authenticated - show smart match
+            rx.box(
+                # Desktop content
                 rx.box(
-                    # Header
-                    rx.box(
-                        rx.vstack(
-                            rx.heading(I18nState.txt_smart_match, size="7", color="white"),
-                            rx.text(I18nState.txt_find_provider, color="rgba(255,255,255,0.9)"),
-                            # AI Status badge
-                            rx.cond(
-                                SmartMatchState.is_ai_enabled,
-                                rx.badge("🤖 AI Active", color_scheme="green", size="2"),
-                                rx.badge("🔤 Basic Mode", color_scheme="yellow", size="2"),
-                            ),
-                            padding="2em 1em",
-                            align="center",
-                            spacing="2",
-                        ),
-                        background="linear-gradient(135deg, #4F7DF3 0%, #6B8FF7 100%)",
-                        width="100%",
-                    ),
-                    # Main content
-                    rx.center(
-                    rx.box(
-                        # Stage: Initial
-                        rx.cond(
-                            SmartMatchState.is_initial_stage,
+                    smart_match_hero(),
+                    smart_match_content(),
+                    padding=["1em", "1em", "4em"],
+                    display=["none", "none", "block"],
+                    width="100%",
+                ),
+                # Mobile content
+                rx.box(
+                    rx.vstack(
+                        # Mobile hero
+                        rx.box(
                             rx.vstack(
-                                rx.heading(f"👋 {I18nState.txt_welcome_smart_match}", size="5"),
+                                rx.heading(
+                                    rx.fragment("✨ ", I18nState.txt_smart_match),
+                                    size="5",
+                                    color="white",
+                                ),
                                 rx.text(
-                                    "Tell me what service you're looking for, and I'll find the best matches for you.",
-                                    color="gray",
-                                    text_align="center",
+                                    I18nState.txt_find_provider,
+                                    color="rgba(255,255,255,0.9)",
+                                    font_size="0.9em",
                                 ),
-                                rx.vstack(
-                                    rx.text("Try saying:", font_weight="bold"),
-                                    rx.text("• 'I need someone to walk my dog on weekdays'", color="gray", font_size="0.9em"),
-                                    rx.text("• 'Looking for a house cleaner in Madrid'", color="gray", font_size="0.9em"),
-                                    rx.text("• 'Need a math tutor for my teenager'", color="gray", font_size="0.9em"),
-                                    align_items="start",
-                                    padding="1em",
-                                    background="#f8f9fa",
-                                    border_radius="8px",
-                                    width="100%",
+                                rx.cond(
+                                    SmartMatchState.is_ai_enabled,
+                                    rx.badge("🤖 AI Active", color_scheme="green", size="1"),
+                                    rx.badge("🔤 Basic Mode", color_scheme="yellow", size="1"),
                                 ),
-                                rx.divider(width="100%"),
-                                # Search input
-                                rx.vstack(
-                                    rx.input(
-                                        placeholder=I18nState.txt_what_looking_for,
-                                        value=SmartMatchState.user_input,
-                                        on_change=SmartMatchState.set_user_input,
-                                        width="100%",
-                                        size="3",
-                                    ),
-                                    rx.button(
-                                        I18nState.txt_search_services,
-                                        on_click=SmartMatchState.start_search,
-                                        color_scheme="blue",
-                                        width="100%",
-                                        size="3",
-                                        loading=SmartMatchState.is_loading,
-                                    ),
-                                    spacing="3",
-                                    width="100%",
-                                ),
-                                spacing="4",
-                                padding="2em",
-                                width="100%",
                                 align="center",
+                                spacing="2",
                             ),
+                            background=f"linear-gradient(135deg, {COLORS['primary']} 0%, {COLORS['primary_light']} 100%)",
+                            padding="1.5em",
+                            border_radius="12px",
+                            width="100%",
                         ),
-                        # Stage: Gathering more info
-                        rx.cond(
-                            SmartMatchState.is_gathering_stage,
-                            rx.vstack(
-                                rx.heading(f"💬 {I18nState.txt_refine_search}", size="5"),
-                                # Conversation history
-                                rx.vstack(
-                                    rx.foreach(
-                                        SmartMatchState.conversation,
-                                        lambda msg: rx.box(
-                                            rx.text(
-                                                msg["content"],
-                                                color=rx.cond(msg["role"] == "user", "white", "black"),
-                                            ),
-                                            background=rx.cond(msg["role"] == "user", "#4F7DF3", "#f0f0f0"),
-                                            padding="0.75em 1em",
-                                            border_radius="15px",
-                                            max_width="80%",
-                                            align_self=rx.cond(msg["role"] == "user", "flex-end", "flex-start"),
-                                        ),
-                                    ),
-                                    width="100%",
-                                    spacing="2",
-                                    padding="1em",
-                                ),
-                                # Follow-up input
-                                rx.hstack(
-                                    rx.input(
-                                        placeholder="Your answer...",
-                                        value=SmartMatchState.user_input,
-                                        on_change=SmartMatchState.set_user_input,
-                                        width="100%",
-                                        size="3",
-                                    ),
-                                    rx.button(
-                                        I18nState.txt_continue,
-                                        on_click=SmartMatchState.continue_conversation,
-                                        color_scheme="blue",
-                                        loading=SmartMatchState.is_loading,
-                                    ),
-                                    width="100%",
-                                    spacing="2",
-                                ),
-                                rx.button(
-                                    I18nState.txt_skip_results,
-                                    on_click=SmartMatchState.skip_to_results,
-                                    variant="ghost",
-                                    width="100%",
-                                ),
-                                spacing="4",
-                                padding="2em",
-                                width="100%",
-                            ),
-                        ),
-                        # Stage: Results
-                        rx.cond(
-                            SmartMatchState.is_results_stage,
-                            rx.vstack(
-                                rx.heading(f"🎯 {I18nState.txt_recommendations}", size="5"),
-                                # AI message (if any)
-                                rx.cond(
-                                    SmartMatchState.conversation.length() > 0,
-                                    rx.box(
-                                        rx.foreach(
-                                            SmartMatchState.conversation,
-                                            lambda msg: rx.cond(
-                                                msg["role"] == "assistant",
-                                                rx.box(
-                                                    rx.hstack(
-                                                        rx.text("🤖", font_size="1.2em"),
-                                                        rx.text(msg["content"], color="gray"),
-                                                        spacing="2",
-                                                    ),
-                                                    padding="1em",
-                                                    background="#e8f4fd",
-                                                    border_radius="8px",
-                                                    width="100%",
-                                                    margin_bottom="1em",
-                                                ),
-                                                rx.fragment(),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                                # Results list
-                                rx.cond(
-                                    SmartMatchState.has_results,
-                                    rx.vstack(
-                                        rx.foreach(
-                                            SmartMatchState.results,
-                                            lambda service, idx: smart_match_result_card(service, idx),
-                                        ),
-                                        width="100%",
-                                        spacing="3",
-                                    ),
-                                    rx.center(
-                                        rx.vstack(
-                                            rx.text("😕", font_size="3em"),
-                                            rx.text(I18nState.txt_no_matches, color="gray"),
-                                            spacing="2",
-                                            align="center",
-                                        ),
-                                        padding="2em",
-                                    ),
-                                ),
-                                # Action buttons
-                                rx.divider(width="100%"),
-                                rx.hstack(
-                                    rx.button(
-                                        f"🔄 {I18nState.txt_start_over}",
-                                        on_click=SmartMatchState.start_over,
-                                        variant="outline",
-                                    ),
-                                    rx.link(
-                                        rx.button(
-                                            f"🔍 {I18nState.txt_browse}",
-                                            variant="outline",
-                                        ),
-                                        href="/browse",
-                                    ),
-                                    spacing="3",
-                                    justify="center",
-                                    width="100%",
-                                ),
-                                spacing="4",
-                                padding="2em",
-                                width="100%",
-                            ),
-                        ),
+                        smart_match_content(),
+                        spacing="3",
                         width="100%",
-                        max_width="600px",
-                        background="white",
-                        border_radius="10px",
-                        box_shadow="0 2px 10px rgba(0,0,0,0.1)",
-                        margin="1em",
                     ),
                     padding="1em",
-                ),
+                    display=["block", "block", "none"],
+                    width="100%",
                 ),
             ),
-            # Desktop offset for sidebar and header
-            margin_left=["0", "0", "250px"],
-            padding_top=["0", "0", "60px"],
-            padding_bottom=["80px", "80px", "0"],
         ),
-        footer(),
-        bottom_nav(),
-        min_height="100vh",
-        display="flex",
-        flex_direction="column",
-        background="#FAFAFA",
+        on_mount=SmartMatchState.load_services,
     )
 
 
