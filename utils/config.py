@@ -25,7 +25,7 @@ _config: Optional[Dict[str, str]] = None
 def load_config() -> Dict[str, str]:
     config: Dict[str, str] = {}
 
-    secret_path = os.getenv("SECRET_PATH", "/secrets/app-secrets/latest")
+    secret_path = os.getenv("SECRET_PATH", "/secrets/app-secrets")
     if os.path.exists(secret_path):
         try:
             with open(secret_path, "r") as handle:

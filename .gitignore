@@ -6,3 +6,13 @@ assets/external/
 *.py[cod]
 .env
 uploaded_files/
+
+# Build artifacts
+frontend.zip
+.venv/
+
+# Firebase
+.firebase/
+
+# IDE/Tools
+.playwright-mcp/
