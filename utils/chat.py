@@ -32,7 +32,7 @@ class ChatManager:
         if GENAI_AVAILABLE and gemini_api_key and gemini_api_key != "your_gemini_api_key_here":
             try:
                 self.client = genai.Client(api_key=gemini_api_key)
-                self.model_name = "gemini-2.5-flash"
+                self.model_name = "gemini-3-flash-preview"
                 self.gemini_enabled = True
             except Exception:
                 pass

@@ -37,7 +37,7 @@ class SmartMatchEngine:
 
         try:
             self.client = genai.Client(api_key=api_key)
-            self.model_name = "gemini-2.5-flash"
+            self.model_name = "gemini-3-flash-preview"
             self.embedding_model = "gemini-embedding-001"
             self.enabled = True
         except Exception:
@@ -83,10 +83,19 @@ class SmartMatchEngine:
                 no_embedding.append(service)
 
         scored.sort(key=lambda x: x[0], reverse=True)
-        results = [s for _, s in scored[:top_n]]
 
-        if len(results) < top_n:
-            results.extend(no_embedding[:top_n - len(results)])
+        # Include similarity score with each service (convert to 0-100 scale)
+        results = []
+        for sim_score, service in scored[:top_n]:
+            service_copy = service.copy()
+            service_copy["match_score"] = sim_score * 100  # Convert 0-1 to 0-100
+            results.append(service_copy)
+
+        # Add services without embeddings with low score
+        for service in no_embedding[:max(0, top_n - len(results))]:
+            service_copy = service.copy()
+            service_copy["match_score"] = 10  # Low score for no embedding
+            results.append(service_copy)
 
         return results
 
@@ -171,6 +180,7 @@ class SmartMatchEngine:
         return self.enabled
 
     def extract_user_intent(self, user_message: str, user_language: str) -> Optional[Dict]:
+        print(f"[DEBUG SmartMatch] extract_user_intent called, enabled={self.enabled}")
         if not self.enabled:
             return None
 
@@ -189,12 +199,15 @@ class SmartMatchEngine:
                 "Return ONLY valid JSON with these fields. Use null for missing information.\n\n"
                 "JSON:"
             )
+            print(f"[DEBUG SmartMatch] Calling Gemini model={self.model_name}")
             response = self.client.models.generate_content(
                 model=self.model_name,
                 contents=prompt,
             )
+            print(f"[DEBUG SmartMatch] Response: {response.text[:200] if response.text else 'None'}")
             return json.loads(strip_markdown_json(response.text))
-        except Exception:
+        except Exception as e:
+            print(f"[DEBUG SmartMatch] Exception: {e}")
             return None
 
     def generate_clarifying_questions(
