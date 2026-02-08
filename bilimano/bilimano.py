@@ -1736,13 +1736,16 @@ def messages_page() -> rx.Component:
                                     placeholder="Type a message...",
                                     value=MessagesState.message_input,
                                     on_change=MessagesState.set_message_input,
-                                    debounce_timeout=100,
+                                    auto_complete=False,
+                                    spell_check=False,
                                     width="100%",
                                     min_height="100px",
                                     style={
                                         "padding": "12px",
                                         "font_size": "16px",
                                         "resize": "vertical",
+                                        "autocorrect": "off",
+                                        "autocapitalize": "off",
                                     },
                                 ),
                                 rx.hstack(
