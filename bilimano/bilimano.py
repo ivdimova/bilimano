@@ -1739,12 +1739,16 @@ def messages_page() -> rx.Component:
                                     style={
                                         "width": "100%",
                                         "min_height": "100px",
+                                        "max_height": "200px",
                                         "padding": "12px",
                                         "border": "1px solid #ddd",
                                         "border_radius": "8px",
                                         "font_size": "16px",
                                         "resize": "vertical",
                                         "box_sizing": "border-box",
+                                        "overflow_y": "auto",
+                                        "word_wrap": "break-word",
+                                        "white_space": "pre-wrap",
                                     },
                                 ),
                                 rx.hstack(
@@ -1765,9 +1769,12 @@ def messages_page() -> rx.Component:
                             ),
                             border_top="1px solid #eee",
                             width="100%",
+                            min_width="0",
                         ),
                         height="calc(100vh - 350px)",
                         width="100%",
+                        min_width="0",
+                        overflow="hidden",
                     ),
                     # No chat selected
                     rx.center(
