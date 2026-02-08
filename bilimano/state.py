@@ -1042,8 +1042,43 @@ class MessagesState(AuthState):
 
         self.translated_messages = translated
 
+    def handle_message_submit(self, form_data: dict):
+        """Handle message form submission"""
+        message = form_data.get("message", "").strip()
+        if not message or not self.selected_chat_id:
+            return
+
+        self.is_sending = True
+        self.error_message = ""
+
+        # Check message content with moderation
+        moderation_result = content_moderator.check_message_content(message)
+
+        if not moderation_result.get("approved", True):
+            reason = moderation_result.get('reason', 'Content policy violation')
+            self.error_message = f"⚠️ Message blocked: {reason}"
+            self.is_sending = False
+            return rx.toast.error(f"Message blocked: {reason}", duration=5000)
+
+        # If approved, clear any previous error
+        self.error_message = ""
+
+        # Send message
+        user_id = self.user.get("user_id")
+        db.send_message(
+            self.selected_chat_id,
+            user_id,
+            message,
+            self.current_language
+        )
+
+        # Reload messages
+        self.show_smart_replies = False
+        self._load_messages()
+        self.is_sending = False
+
     def send_message(self):
-        """Send a message in the current chat"""
+        """Send a message in the current chat (legacy - kept for smart replies)"""
         if not self.message_input.strip() or not self.selected_chat_id:
             return
 

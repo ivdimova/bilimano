@@ -1729,40 +1729,43 @@ def messages_page() -> rx.Component:
                                 border_top="1px solid #eee",
                             ),
                         ),
-                        # Message input - larger text area
+                        # Message input - using form for reliable input
                         rx.box(
-                            rx.vstack(
-                                rx.text_area(
-                                    placeholder="Type a message...",
-                                    value=MessagesState.message_input,
-                                    on_change=MessagesState.set_message_input,
-                                    auto_complete=False,
-                                    spell_check=False,
-                                    width="100%",
-                                    min_height="100px",
-                                    style={
-                                        "padding": "12px",
-                                        "font_size": "16px",
-                                        "resize": "vertical",
-                                        "autocorrect": "off",
-                                        "autocapitalize": "off",
-                                    },
-                                ),
-                                rx.hstack(
-                                    rx.spacer(),
-                                    rx.button(
-                                        I18nState.txt_send,
-                                        on_click=MessagesState.send_message,
-                                        color_scheme="blue",
-                                        size="3",
-                                        loading=MessagesState.is_sending,
+                            rx.form(
+                                rx.vstack(
+                                    rx.text_area(
+                                        name="message",
+                                        placeholder="Type a message...",
+                                        auto_complete=False,
+                                        spell_check=False,
+                                        required=True,
+                                        width="100%",
+                                        min_height="100px",
+                                        style={
+                                            "padding": "12px",
+                                            "font_size": "16px",
+                                            "resize": "vertical",
+                                        },
                                     ),
+                                    rx.hstack(
+                                        rx.spacer(),
+                                        rx.button(
+                                            I18nState.txt_send,
+                                            type="submit",
+                                            color_scheme="blue",
+                                            size="3",
+                                            loading=MessagesState.is_sending,
+                                        ),
+                                        width="100%",
+                                        padding_top="0.5em",
+                                    ),
+                                    spacing="2",
                                     width="100%",
-                                    padding_top="0.5em",
                                 ),
-                                spacing="2",
-                                width="100%",
+                                on_submit=MessagesState.handle_message_submit,
+                                reset_on_submit=True,
                                 padding="1em",
+                                width="100%",
                             ),
                             border_top="1px solid #eee",
                             width="100%",
