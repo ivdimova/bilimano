@@ -357,12 +357,21 @@ class ProfileState(AuthState):
         return ""
 
     async def handle_avatar_upload(self, files: list[rx.UploadFile]):
-        """Handle avatar file upload"""
+        """Handle avatar file upload with security validation"""
         if not files:
             return
 
         self.is_uploading = True
         self.error_message = ""
+
+        # Magic bytes for allowed image types
+        ALLOWED_SIGNATURES = {
+            b'\xff\xd8\xff': 'image/jpeg',  # JPEG
+            b'\x89PNG\r\n\x1a\n': 'image/png',  # PNG
+            b'RIFF': 'image/webp',  # WebP (starts with RIFF)
+            b'GIF87a': 'image/gif',  # GIF
+            b'GIF89a': 'image/gif',  # GIF
+        }
 
         try:
             file = files[0]
@@ -374,13 +383,24 @@ class ProfileState(AuthState):
                 self.is_uploading = False
                 return
 
-            # Convert to base64 data URL
+            # Validate file type by magic bytes (not user-supplied content-type)
+            content_type = None
+            for signature, mime_type in ALLOWED_SIGNATURES.items():
+                if upload_data.startswith(signature):
+                    content_type = mime_type
+                    break
+
+            if not content_type:
+                self.error_message = "Invalid file type. Only JPEG, PNG, WebP, GIF allowed."
+                self.is_uploading = False
+                return
+
+            # Convert to base64 data URL with validated content type
             import base64
-            content_type = file.content_type or "image/jpeg"
             b64_data = base64.b64encode(upload_data).decode()
             data_url = f"data:{content_type};base64,{b64_data}"
 
-            # Save to Firestore - uses YOUR existing database.py!
+            # Save to Firestore
             user_id = self.user.get("user_id")
             if db.update_user_avatar(user_id, data_url):
                 self.avatar_url = data_url
@@ -388,8 +408,8 @@ class ProfileState(AuthState):
             else:
                 self.error_message = "Failed to save avatar"
 
-        except Exception as e:
-            self.error_message = f"Upload error: {str(e)}"
+        except Exception:
+            self.error_message = "Upload failed. Please try again."
 
         self.is_uploading = False
 
@@ -463,7 +483,15 @@ class ProfileState(AuthState):
         self.is_saving = False
 
     def delete_service(self, service_id: str):
-        """Delete a service - uses YOUR existing database.py!"""
+        """Delete a service with ownership verification"""
+        if not self.is_authenticated or not self.user:
+            return
+
+        # Verify ownership before deletion
+        service = db.get_service(service_id)
+        if not service or service.get("user_id") != self.user.get("user_id"):
+            return  # Not owner, silently reject
+
         if db.delete_service(service_id):
             # Reload services list
             self.my_services = db.get_services_by_user(self.user.get("user_id"))
@@ -772,7 +800,6 @@ class EditServiceState(AuthState):
 
     def save_service(self):
         """Save service changes"""
-        print(f"[DEBUG] save_service called, editing_id={self.editing_id}")
         self.error_message = ""
         self.success_message = ""
 
@@ -800,7 +827,6 @@ class EditServiceState(AuthState):
             self.title,
             self.description
         )
-        print(f"[DEBUG] moderation_result={moderation_result}")
 
         if not moderation_result.get("approved", True):
             self.error_message = f"Content not approved: {moderation_result.get('reason', 'Policy violation')}"
@@ -824,27 +850,30 @@ class EditServiceState(AuthState):
             "price": price_value,
             "contact_info": self.contact_info.strip() if self.contact_info else "",
         }
-        print(f"[DEBUG] Calling db.update_service({self.editing_id}, {updates})")
 
         success = db.update_service(self.editing_id, updates)
-        print(f"[DEBUG] update_service returned: {success}")
 
         if success:
             self.success_message = "Service updated successfully!"
             self.is_submitting = False
-            print("[DEBUG] Redirecting to /profile")
             return rx.redirect("/profile")
         else:
             self.error_message = "Failed to update service. Please try again."
             self.is_submitting = False
 
     def delete_service(self):
-        """Delete the service"""
+        """Delete the service with ownership verification"""
         if not self.editing_id:
             return
 
         if not self.is_authenticated or not self.user:
             return rx.redirect("/login")
+
+        # Verify ownership before deletion
+        service = db.get_service(self.editing_id)
+        if not service or service.get("user_id") != self.user.get("user_id"):
+            self.error_message = "You can only delete your own services"
+            return
 
         success = db.delete_service(self.editing_id)
         if success:
@@ -1319,9 +1348,6 @@ class SmartMatchState(AuthState):
 
     def _find_matches(self):
         """Find matching services based on intent"""
-        import sys
-        print(f"[FIND_MATCHES] Starting, all_services count={len(self.all_services)}", file=sys.stderr, flush=True)
-        print(f"[FIND_MATCHES] intent={self.intent}", file=sys.stderr, flush=True)
         ranked_services = []
 
         if content_moderator and content_moderator.is_enabled() and self.intent:
@@ -1329,11 +1355,9 @@ class SmartMatchState(AuthState):
                 # Build query from intent
                 structured_query = f"{self.intent.get('service_type', '')} {self.intent.get('location', '')} {self.intent.get('requirements', '')}".strip()
                 query_text = structured_query if structured_query else self.intent.get("query", "")
-                print(f"[FIND_MATCHES] query_text={query_text}", file=sys.stderr, flush=True)
 
                 # Search and rank
                 candidates = content_moderator.search_services(query_text, self.all_services, top_n=10)
-                print(f"[FIND_MATCHES] candidates count={len(candidates)}", file=sys.stderr, flush=True)
 
                 ranked = content_moderator.rank_services(
                     user_requirements=self.intent,
@@ -1342,18 +1366,15 @@ class SmartMatchState(AuthState):
                     user_language=self.current_language,
                     top_n=5
                 )
-                print(f"[FIND_MATCHES] ranked count={len(ranked)}", file=sys.stderr, flush=True)
 
                 # Normalize scores - AI may return 0-1 or 0-100
                 for r in ranked:
                     score = r.get("match_score", 0)
                     if isinstance(score, (int, float)) and score <= 1:
                         r["match_score"] = score * 100  # Convert 0-1 to 0-100
-                    print(f"[FIND_MATCHES]   - {r.get('title')}: score={r.get('match_score')}", file=sys.stderr, flush=True)
 
                 # Filter by confidence - threshold is now in percentage (0-100)
                 ranked_services = [s for s in ranked if s.get("match_score", 0) >= 80]
-                print(f"[FIND_MATCHES] after filter (>=30): count={len(ranked_services)}", file=sys.stderr, flush=True)
 
                 # Generate recommendation message
                 if ranked_services:
@@ -1365,14 +1386,10 @@ class SmartMatchState(AuthState):
                         "content": rec_msg,
                     }]
 
-            except Exception as e:
-                print(f"[FIND_MATCHES] Exception: {e}", file=sys.stderr, flush=True)
-                import traceback
-                traceback.print_exc()
+            except Exception:
                 # Fallback to keyword matching
                 ranked_services = self._keyword_match()
         else:
-            print(f"[FIND_MATCHES] Using keyword fallback", file=sys.stderr, flush=True)
             # Fallback to keyword matching
             ranked_services = self._keyword_match()
 
@@ -1391,9 +1408,6 @@ class SmartMatchState(AuthState):
 
     def _find_matches_fast(self):
         """Fast matching using embeddings only - skips expensive AI ranking"""
-        import sys
-        print(f"[FIND_MATCHES_FAST] Starting, services={len(self.all_services)}", file=sys.stderr, flush=True)
-
         if not self.intent:
             self.results = []
             return
@@ -1402,7 +1416,6 @@ class SmartMatchState(AuthState):
         service_type = self.intent.get('service_type', '')
         location = self.intent.get('location', '')
         query_text = f"{service_type} {location}".strip()
-        print(f"[FIND_MATCHES_FAST] query={query_text}", file=sys.stderr, flush=True)
 
         # Filter by location first (fast, no API)
         location_lower = location.lower() if location else ""
@@ -1414,14 +1427,10 @@ class SmartMatchState(AuthState):
         else:
             location_filtered = self.all_services
 
-        print(f"[FIND_MATCHES_FAST] after location filter: {len(location_filtered)}", file=sys.stderr, flush=True)
-
         # Use embedding search if available, otherwise keyword match
         if content_moderator and content_moderator.is_enabled() and location_filtered:
             # search_services now returns services with match_score included
             candidates = content_moderator.search_services(query_text, location_filtered, top_n=5)
-            for c in candidates:
-                print(f"[FIND_MATCHES_FAST]   - {c.get('title')}: score={c.get('match_score', 0):.1f}", file=sys.stderr, flush=True)
         else:
             # Fallback to keyword matching
             from utils.smart_match import calculate_simple_match_score
@@ -1437,7 +1446,6 @@ class SmartMatchState(AuthState):
 
         # Filter by score threshold (80% for high relevance)
         ranked_services = [s for s in candidates if s.get("match_score", 0) >= 80]
-        print(f"[FIND_MATCHES_FAST] results: {len(ranked_services)}", file=sys.stderr, flush=True)
 
         # Enrich with provider info
         enriched = []

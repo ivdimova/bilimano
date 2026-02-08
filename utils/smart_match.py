@@ -180,7 +180,6 @@ class SmartMatchEngine:
         return self.enabled
 
     def extract_user_intent(self, user_message: str, user_language: str) -> Optional[Dict]:
-        print(f"[DEBUG SmartMatch] extract_user_intent called, enabled={self.enabled}")
         if not self.enabled:
             return None
 
@@ -199,15 +198,12 @@ class SmartMatchEngine:
                 "Return ONLY valid JSON with these fields. Use null for missing information.\n\n"
                 "JSON:"
             )
-            print(f"[DEBUG SmartMatch] Calling Gemini model={self.model_name}")
             response = self.client.models.generate_content(
                 model=self.model_name,
                 contents=prompt,
             )
-            print(f"[DEBUG SmartMatch] Response: {response.text[:200] if response.text else 'None'}")
             return json.loads(strip_markdown_json(response.text))
-        except Exception as e:
-            print(f"[DEBUG SmartMatch] Exception: {e}")
+        except Exception:
             return None
 
     def generate_clarifying_questions(
