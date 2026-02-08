@@ -1732,23 +1732,17 @@ def messages_page() -> rx.Component:
                         # Message input - larger text area
                         rx.box(
                             rx.vstack(
-                                rx.el.textarea(
+                                rx.text_area(
                                     placeholder="Type a message...",
                                     value=MessagesState.message_input,
                                     on_change=MessagesState.set_message_input,
+                                    width="100%",
+                                    min_height="100px",
+                                    max_height="200px",
+                                    resize="vertical",
                                     style={
-                                        "width": "100%",
-                                        "min_height": "100px",
-                                        "max_height": "200px",
                                         "padding": "12px",
-                                        "border": "1px solid #ddd",
-                                        "border_radius": "8px",
                                         "font_size": "16px",
-                                        "resize": "vertical",
-                                        "box_sizing": "border-box",
-                                        "overflow_y": "auto",
-                                        "word_wrap": "break-word",
-                                        "white_space": "pre-wrap",
                                     },
                                 ),
                                 rx.hstack(
